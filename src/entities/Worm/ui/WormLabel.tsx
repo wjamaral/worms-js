@@ -64,7 +64,7 @@ export function WormLabel({
 				element.style.transform = `translate(-50%,${-24 - notice.age * 32 - index * 22}px)`;
 		}
 	});
-	const color = TEAM_COLORS[worm.team];
+	const color = worm.color ?? TEAM_COLORS[worm.team];
 	return (
 		<Html
 			distanceFactor={1}

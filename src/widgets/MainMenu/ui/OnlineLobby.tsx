@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { DEFAULT_MATCH_CLOCK, type MatchClock } from '../../../entities/Match/model/clock';
+import type { PartyFormat } from '../../../entities/Match/model/match';
+import { PLAYER_NAME_LIMIT } from '../../../entities/Worm/model/names';
 import { useI18n } from '../../../shared/i18n';
 import { inviteUrl, type LobbyClient, type LobbyView } from '../../../shared/realtime/client';
 import { NetworkPing, OnlineStatus } from '../../../shared/ui/OnlineStatus';
@@ -10,15 +13,20 @@ export function OnlineLobby({
 	onLeave,
 	client,
 	count,
+	party,
+	clock,
 }: {
 	roomId?: string;
 	onLeave: () => void;
 	client: LobbyClient;
 	count: number;
+	party?: PartyFormat;
+	clock: MatchClock;
 }) {
 	const { t } = useI18n();
 	const [view, setView] = useState<LobbyView>(client.snapshot);
 	const [starting, setStarting] = useState(false);
+	const [nameDraft, setNameDraft] = useState<string>();
 	useEffect(() => client.subscribe(setView), [client]);
 	useEffect(() => {
 		if (view.status === 'disconnected' || view.error) setStarting(false);
@@ -28,11 +36,12 @@ export function OnlineLobby({
 		const timer = setTimeout(() => {
 			if (client.snapshot.status !== 'idle') return;
 			if (roomId) void client.joinRoom(roomId);
-			else void client.createRoom(count);
+			else void client.createRoom(count, party, clock);
 		}, 0);
 		return () => clearTimeout(timer);
-	}, [client, roomId, count]);
+	}, [client, roomId, count, party, clock]);
 	const credential = view.credential;
+	const roomClock = view.room?.clock ?? DEFAULT_MATCH_CLOCK;
 	useEffect(() => {
 		if (credential)
 			window.history.replaceState(null, '', inviteUrl(window.location.href, credential.roomId));
@@ -47,7 +56,7 @@ export function OnlineLobby({
 				: starting || view.room?.matchStarted
 					? 'preparingMatch'
 					: peerConnected
-						? credential?.seat === 'GUEST'
+						? credential && credential.seat !== 'HOST'
 							? 'waitingHost'
 							: 'opponentConnected'
 						: 'waitingOpponent';
@@ -56,18 +65,51 @@ export function OnlineLobby({
 			<div className={styles.lobbyStatusRow}>
 				<p className={styles.lobbyStatus} role='status'>
 					<span className={styles.statusDot} aria-hidden='true' />
-					{t(status)}
+					{view.room?.party && view.status === 'connected' && !starting && !view.room.matchStarted
+						? t(view.room.party.format === 'teams' ? 'partyTeams' : 'partyFreeForAll')
+						: t(status)}
+					{view.room?.party && (
+						<span>
+							{' '}
+							· {t('playerCount')} {view.room.party.connected}/10
+						</span>
+					)}
 				</p>
 				<NetworkPing ping={view.ping} className={styles.lobbyPing} />
 			</div>
+			{view.room && (
+				<div className={styles.clockFields}>
+					<span>
+						{t('matchMinutes')}: {roomClock.matchSeconds / 60}
+					</span>
+					<span>
+						{t('turnSeconds')}: {roomClock.turnSeconds}
+					</span>
+				</div>
+			)}
+			{credential && view.room?.party?.format === 'freeForAll' && (
+				<label className={styles.playerName}>
+					<span>{t('yourName')}</span>
+					<input
+						value={nameDraft ?? view.room.party.names?.[credential.seat] ?? ''}
+						maxLength={PLAYER_NAME_LIMIT}
+						disabled={view.status !== 'connected' || starting || view.room.matchStarted}
+						onChange={(event) => {
+							const name = event.currentTarget.value;
+							setNameDraft(name);
+							client.send({ type: 'SET_PLAYER_NAME', name });
+						}}
+					/>
+				</label>
+			)}
 			<div className={styles.inviteArea}>
-				{credential?.seat !== 'GUEST' && (
+				{(!credential || credential.seat === 'HOST') && (
 					<CopyInviteButton
 						invite={credential ? inviteUrl(window.location.href, credential.roomId) : undefined}
 					/>
 				)}
 				<p className={styles.inviteHint}>
-					{t(credential?.seat === 'GUEST' ? 'joiningMatchHint' : 'shareInviteHint')}
+					{t(credential && credential.seat !== 'HOST' ? 'joiningMatchHint' : 'shareInviteHint')}
 				</p>
 			</div>
 			{credential?.seat === 'HOST' && (
@@ -104,7 +146,7 @@ export function OnlineLobby({
 							? client.reconnect()
 							: roomId
 								? void client.joinRoom(roomId)
-								: void client.createRoom(count)
+								: void client.createRoom(count, party, clock)
 					}
 					busy={view.status === 'connecting'}
 					onExit={onLeave}

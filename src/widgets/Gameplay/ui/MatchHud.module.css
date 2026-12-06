@@ -90,6 +90,7 @@
 	font-size: calc(14 * var(--ui-unit));
 	white-space: nowrap;
 }
+.teams[hidden],
 .preparation[hidden],
 .end[hidden] {
 	display: none;

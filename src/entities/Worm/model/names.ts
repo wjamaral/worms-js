@@ -1,5 +1,14 @@
 import { seededRandom } from '../../Terrain/model/terrain';
 
+export const PLAYER_NAME_LIMIT = 20;
+
+export function normalizePlayerName(name: string) {
+	return name
+		.replace(/[\p{Cc}\p{Bidi_Control}]/gu, '')
+		.trim()
+		.slice(0, PLAYER_NAME_LIMIT);
+}
+
 const NAME_POOL = [
 	'Wormington',
 	'Sir Squiggle',

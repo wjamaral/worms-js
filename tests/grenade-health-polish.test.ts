@@ -20,24 +20,26 @@ test('blast survivors retain a flight-pose marker independently of jump commands
 	assert.equal(worm.knockedBack, true);
 	assert.equal(worm.jumpType, null);
 });
-test('grenade selection shows its remembered fuse notice and bazooka clears it', () => {
+test('weapon selection announces the bazooka and retains the grenade fuse', () => {
 	const world = createWorld(800, 600, 13377),
 		game = createGame(world);
 	const command = (commands: Parameters<typeof advanceGame>[2]['commands']) =>
 		advanceGame(game, world, { moveDirection: 0, commands }, WORM.fixedStep);
 	assert.equal(game.weapon.grenadeFuse, 3);
 	command(['grenade']);
-	assert.equal(game.fuseNotice?.fuse, 3);
+	assert.equal(game.weaponNotice?.fuse, 3);
 	command(['fuse2']);
-	const notice = game.fuseNotice as ReturnType<typeof createGame>['fuseNotice'];
+	const notice = game.weaponNotice as ReturnType<typeof createGame>['weaponNotice'];
 	assert.equal(notice?.fuse, 2);
 	assert.ok(notice && notice.until > game.time);
 	command(['bazooka']);
-	assert.equal(game.fuseNotice, null);
+	const bazookaNotice = game.weaponNotice as ReturnType<typeof createGame>['weaponNotice'];
+	assert.equal(bazookaNotice?.weapon, 'bazooka');
+	assert.ok(bazookaNotice && bazookaNotice.until > game.time);
 	command(['fuse5']);
-	assert.equal(game.fuseNotice, null);
+	assert.equal(game.weaponNotice, bazookaNotice);
 	command(['grenade']);
-	assert.equal((game.fuseNotice as ReturnType<typeof createGame>['fuseNotice'])?.fuse, 5);
+	assert.equal((game.weaponNotice as ReturnType<typeof createGame>['weaponNotice'])?.fuse, 5);
 });
 
 import { flightFrame } from '../src/entities/Worm/model/animation';

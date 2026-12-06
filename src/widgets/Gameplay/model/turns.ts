@@ -26,7 +26,7 @@ export function startPreparedTurn(game: Game, action = false) {
 	if (!canPrepareTurn(game)) return;
 	game.match.turnState = 'CONTROL';
 	game.match.phaseTime = 0;
-	game.match.turnTimeRemaining = MATCH.turnSeconds;
+	game.match.turnTimeRemaining = game.match.config.clock?.turnSeconds ?? MATCH.turnSeconds;
 	game.turnMarker = false;
 	if (action) game.inputNeedsNeutral = false;
 }
@@ -68,14 +68,16 @@ export function leaveControl(game: Game, state: 'FIRING' | 'SETTLING') {
 	game.match.settleStableTime = 0;
 	game.inputNeedsNeutral = true;
 	game.pendingCommands.length = 0;
-	game.fuseNotice = null;
+	game.weaponNotice = null;
 	game.turnMarker = false;
 	cancelCharge(game.weapon);
 }
 function finishMatch(game: Game) {
 	const result =
-		matchResult(game.worms) ??
-		(game.match.matchTimeRemaining === 0 ? timeoutResult(game.worms) : null);
+		matchResult(game.worms, game.match.config.party) ??
+		(game.match.matchTimeRemaining === 0
+			? timeoutResult(game.worms, game.match.config.party)
+			: null);
 	if (result === null) return false;
 	game.match.result = result;
 	game.match.endedAt = game.time;
@@ -85,7 +87,7 @@ function finishMatch(game: Game) {
 	game.pendingCommands.length = 0;
 	game.inputNeedsNeutral = true;
 	game.turnMarker = false;
-	game.fuseNotice = null;
+	game.weaponNotice = null;
 	cancelCharge(game.weapon);
 	return true;
 }
@@ -109,20 +111,24 @@ export function advanceMatchClock(game: Game, dt: number) {
 		const previousTeam = game.worms.find((w) => w.id === match.turnOrder[match.turnCursor])?.team;
 		match.teamTurnCursor ??= { RED: -1, BLUE: -1 };
 		if (previousTeam) match.teamTurnCursor[previousTeam] = match.turnCursor;
-		if (previousTeam) game.teamWeapons[previousTeam] = game.weapon.selectedWeapon;
+		if (game.playerWeapons)
+			game.playerWeapons[match.turnOrder[match.turnCursor]] = game.weapon.selectedWeapon;
+		else if (previousTeam) game.teamWeapons[previousTeam] = game.weapon.selectedWeapon;
 		match.turnCursor = cursor;
 		const nextTeam = game.worms.find((w) => w.id === match.turnOrder[cursor])?.team;
 		if (nextTeam) match.teamTurnCursor[nextTeam] = cursor;
-		if (nextTeam) game.weapon.selectedWeapon = game.teamWeapons[nextTeam];
+		if (game.playerWeapons)
+			game.weapon.selectedWeapon = game.playerWeapons[match.turnOrder[cursor]] ?? 'bazooka';
+		else if (nextTeam) game.weapon.selectedWeapon = game.teamWeapons[nextTeam];
 		match.turnIndex++;
 		match.activeWormId = match.turnOrder[cursor];
 		match.turnState = 'TURN_START';
 		match.phaseTime = 0;
-		match.turnTimeRemaining = MATCH.turnSeconds;
+		match.turnTimeRemaining = match.config.clock?.turnSeconds ?? MATCH.turnSeconds;
 		match.settleStableTime = 0;
 		game.lastShotResult = null;
 		game.pendingCommands.length = 0;
-		game.fuseNotice = null;
+		game.weaponNotice = null;
 		game.turnMarker = true;
 		game.inputNeedsNeutral = true;
 		cancelCharge(game.weapon);
@@ -145,7 +151,7 @@ export function advanceMatchResolution(game: Game, dt: number) {
 	if (game.match.turnState === 'FIRING' && !game.projectiles.length) leaveControl(game, 'SETTLING');
 	if (
 		game.match.turnState === 'CONTROL' &&
-		(!canControlWorm(game) || matchResult(game.worms) !== null)
+		(!canControlWorm(game) || matchResult(game.worms, game.match.config.party) !== null)
 	)
 		leaveControl(game, 'SETTLING');
 	if (game.match.turnState !== 'SETTLING') return;

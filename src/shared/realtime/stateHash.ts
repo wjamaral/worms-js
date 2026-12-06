@@ -37,6 +37,7 @@ export function stateHash(game: Game, world: GameWorld, tick: number) {
 		inputNeedsNeutral: game.inputNeedsNeutral,
 		weapon: game.weapon,
 		teamWeapons: game.teamWeapons,
+		playerWeapons: game.playerWeapons,
 		projectiles: game.projectiles,
 		lastShotResult: game.lastShotResult,
 		nextProjectileId: game.nextProjectileId,

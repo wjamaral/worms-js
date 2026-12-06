@@ -9,7 +9,15 @@ import { matchOutro, rankedTeams, teamDisplayedHp } from '../model/matchPresenta
 import type { Game } from '../model/simulation';
 import styles from './MatchHud.module.css';
 
-export function MatchHud({ game, onExit }: { game: Game; onExit: () => void }) {
+export function MatchHud({
+	game,
+	onExit,
+	playerName,
+}: {
+	game: Game;
+	onExit: () => void;
+	playerName?: string;
+}) {
 	const { t } = useI18n();
 	const teamName = (team: 'RED' | 'BLUE') => {
 		const name = game.match.config.teamNames[team];
@@ -42,10 +50,10 @@ export function MatchHud({ game, onExit }: { game: Game; onExit: () => void }) {
 							: 'playing';
 		hudState.order = rankedTeams(game, hudState.order);
 		const timer = element.querySelector<HTMLOutputElement>('[data-turn-timer]');
-		const teamColor = TEAM_COLORS[active?.team ?? 'BLUE'];
+		const playerColor = active?.color ?? TEAM_COLORS[active?.team ?? 'BLUE'];
 		if (timer) {
 			timer.textContent = String(Math.ceil(match.turnTimeRemaining));
-			timer.style.borderColor = teamColor;
+			timer.style.borderColor = playerColor;
 			timer.style.color =
 				match.turnTimeRemaining <= 5 ? '#ff5050' : match.turnState === 'CONTROL' ? '#fff' : '#999';
 		}
@@ -55,11 +63,12 @@ export function MatchHud({ game, onExit }: { game: Game; onExit: () => void }) {
 			clock.textContent = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
 		const turn = element.querySelector<HTMLOutputElement>('[data-turn-identity]');
 		if (turn) {
-			turn.hidden = match.turnState !== 'TURN_START';
+			turn.hidden =
+				match.turnState !== 'TURN_START' && !(match.config.party && match.turnState === 'CONTROL');
 			turn.textContent = active
-				? `${teamName(active.team)} : ${Math.max(1, Math.ceil(MATCH.introSeconds - match.phaseTime))} ${t('seconds')}`
+				? `${match.config.party ? active.name : teamName(active.team)}${match.turnState === 'TURN_START' ? ` : ${Math.max(1, Math.ceil(MATCH.introSeconds - match.phaseTime))} ${t('seconds')}` : ''}`
 				: '';
-			turn.style.color = teamColor;
+			turn.style.color = playerColor;
 		}
 		for (const team of ['RED', 'BLUE'] as const) {
 			const hp = teamDisplayedHp(game, team),
@@ -87,15 +96,23 @@ export function MatchHud({ game, onExit }: { game: Game; onExit: () => void }) {
 			hudState.exited = true;
 			onExit();
 		}
+		const winner = game.worms.find((worm) => worm.id === match.result);
 		const result = element.querySelector<HTMLOutputElement>('[data-match-result]');
 		if (result) {
 			result.style.color =
-				match.result && match.result !== 'DRAW' ? TEAM_COLORS[match.result] : '#fff';
+				match.result === 'RED' || match.result === 'BLUE'
+					? TEAM_COLORS[match.result]
+					: (winner?.color ?? '#fff');
 			result.textContent =
 				match.result === 'DRAW'
 					? t('draw')
 					: match.result
-						? t('victory').replace('{team}', teamName(match.result))
+						? t('victory').replace(
+								'{team}',
+								match.result === 'RED' || match.result === 'BLUE'
+									? teamName(match.result)
+									: (winner?.name ?? '')
+							)
 						: '';
 		}
 	});
@@ -107,7 +124,7 @@ export function MatchHud({ game, onExit }: { game: Game; onExit: () => void }) {
 			style={{ pointerEvents: 'none' }}
 		>
 			<div ref={root} className={styles.hud}>
-				<div className={styles.teams}>
+				<div className={styles.teams} hidden={game.match.config.party === 'freeForAll'}>
 					{(['BLUE', 'RED'] as const).map((team) => (
 						<div
 							key={team}
@@ -137,6 +154,11 @@ export function MatchHud({ game, onExit }: { game: Game; onExit: () => void }) {
 				</div>
 				<output className={styles.preparation} data-turn-identity />
 				<div className={styles.turn}>
+					{playerName && (
+						<span className={gameUi.readout}>
+							{t('yourCharacter')} {playerName}
+						</span>
+					)}
 					<output className={gameUi.readout} data-match-timer aria-label={t('matchClock')}>
 						10:00
 					</output>

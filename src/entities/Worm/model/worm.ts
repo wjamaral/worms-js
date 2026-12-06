@@ -16,6 +16,7 @@ export type JumpType = 'forward' | 'high' | 'backflip';
 export type Worm = {
 	id: string;
 	name: string;
+	color?: string;
 	team: Team;
 	position: { x: number; y: number };
 	previousPosition: { x: number; y: number };

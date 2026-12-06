@@ -1,3 +1,4 @@
+import { partyCounts } from '../../entities/Match/model/match';
 import { WORLD_WIDTH_FACTOR } from '../../entities/World/model/world';
 import { WORM } from '../../entities/Worm/model/config';
 import { createMatchWorld } from '../../widgets/Gameplay/model/matchWorld';
@@ -23,17 +24,33 @@ import {
 import { stateHash } from './stateHash';
 
 export function createOnlineGame(config: OnlineConfig) {
-	const counts = { RED: config.roster, BLUE: config.roster, mode: { type: 'online' as const } };
+	const counts = {
+		...(config.party
+			? {
+					...partyCounts(config.party.seats.length),
+					party: config.party.format,
+					playerNames: config.party.names,
+				}
+			: { RED: config.roster, BLUE: config.roster }),
+		mode: { type: 'online' as const },
+		clock: config.clock,
+	};
 	const world = createMatchWorld(
 		config.worldWidth / WORLD_WIDTH_FACTOR,
 		config.worldHeight,
 		config.seed,
 		counts
 	);
-	return { world, game: createGame(world, counts), mode: 'lobby' as const };
+	return { world, game: createGame(world, counts), mode: 'lobby' as const, party: config.party };
 }
-function ownerOf(game: ReturnType<typeof createGame>): Seat | null {
+function assignedSeat(simulation: ReturnType<typeof createOnlineGame>) {
+	const match = simulation.game.match;
+	return simulation.party?.seats[match.turnOrder.indexOf(match.activeWormId ?? '')];
+}
+function ownerOf(simulation: ReturnType<typeof createOnlineGame>): Seat | null {
+	const { game } = simulation;
 	if (!canControlWorm(game) && !canPrepareTurn(game)) return null;
+	if (simulation.party) return assignedSeat(simulation) ?? null;
 	return activeWorm(game)?.team === 'RED' ? 'HOST' : 'GUEST';
 }
 /** Shared live/replay tick semantics; presentation never drives this simulation. */
@@ -43,9 +60,9 @@ export function stepOnline(
 ) {
 	const { game, world } = simulation,
 		turn = game.match.turnIndex,
-		owner = ownerOf(game);
+		owner = ownerOf(simulation);
 	advanceGame(game, world, timeline.consume(turn, owner), WORM.fixedStep);
-	if (owner !== ownerOf(game) || turn !== game.match.turnIndex) timeline.neutralize();
+	if (owner !== ownerOf(simulation) || turn !== game.match.turnIndex) timeline.neutralize();
 }
 export async function replayOnline(
 	config: OnlineConfig,
@@ -153,15 +170,21 @@ export class OnlineMatch {
 			this.client.send({
 				type: 'MATCH_READY',
 				matchId: this.config.matchId,
-				...(this.client.peer || typeof window !== 'undefined'
+				...(!this.config.party && (this.client.peer || typeof window !== 'undefined')
 					? { direct: this.client.peer?.state === 'p2p' }
 					: {}),
 			});
 		if (this.client.peer) void this.client.peer.wait().then(send);
 		else send();
 	}
+	get playerName() {
+		const { party, game } = this.simulation;
+		if (!party) return undefined;
+		const id = game.match.turnOrder[party.seats.indexOf(this.seat)];
+		return game.worms.find((worm) => worm.id === id)?.name;
+	}
 	get owner(): Seat | null {
-		return ownerOf(this.simulation.game);
+		return ownerOf(this.simulation);
 	}
 	private get pacingOwner(): Seat {
 		return this.simulation.game.match.turnIndex % 2 === 0 ? 'HOST' : 'GUEST';
@@ -276,8 +299,8 @@ export class OnlineMatch {
 		}
 		if (m.type === 'PROGRESS') {
 			if (this.authorSequencing) return;
-			this.horizon = Math.min(m.hostTick, m.guestTick) + ONLINE.maxLead;
-			const tick = this.seat === 'HOST' ? m.guestTick : m.hostTick;
+			this.horizon = (m.minTick ?? Math.min(m.hostTick, m.guestTick)) + ONLINE.maxLead;
+			const tick = m.minTick ?? (this.seat === 'HOST' ? m.guestTick : m.hostTick);
 			if (tick !== this.peerTick) {
 				this.peerTick = tick;
 				this.lastPeerAt = performance.now();
@@ -389,7 +412,7 @@ export class OnlineMatch {
 			if (result.timeline.lastSequence !== recovery.serverSequence) throw new Error('BAD_SEQUENCE');
 			this.simulation = result.simulation;
 			this.timeline = result.timeline;
-			this.clientSequence = recovery.clientSequences[this.seat];
+			this.clientSequence = recovery.clientSequences[this.seat] ?? 0;
 			// Force a fresh axes proposal: a refreshed tab has no held keyboard state.
 			this.proposedMove = this.proposedAim = Number.NaN;
 			this.checkpointHash = result.hash;
@@ -403,8 +426,9 @@ export class OnlineMatch {
 				targetTick: recovery.targetTick,
 				hash: result.hash,
 				turnIndex: result.simulation.game.match.turnIndex,
+				...(this.config.party ? { owner: assignedSeat(result.simulation) } : {}),
 				ended: result.simulation.game.match.turnState === 'MATCH_END',
-				...(this.client.peer || typeof window !== 'undefined'
+				...(!this.config.party && (this.client.peer || typeof window !== 'undefined')
 					? { direct: this.client.peer?.state === 'p2p' }
 					: {}),
 			});
@@ -499,6 +523,7 @@ export class OnlineMatch {
 			logicalTick: this.timeline.tick,
 			turnIndex: this.simulation.game.match.turnIndex,
 			hash: this.checkpointHash,
+			...(this.config.party ? { owner: assignedSeat(this.simulation) } : {}),
 		});
 	}
 	private publishProgress(now: number) {
@@ -615,6 +640,7 @@ export class OnlineMatch {
 			queued: this.timeline.queued,
 			checkpoint: this.checkpointStatus,
 			hash: this.checkpointHash,
+			...(this.config.party ? { owner: assignedSeat(this.simulation) } : {}),
 			error: this.error,
 			status: this.status,
 			recoveryProgress: this.recoveryProgress,

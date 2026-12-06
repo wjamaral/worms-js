@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import { prepareMatch } from '../realtime/src/match';
 import { WORM } from '../src/entities/Worm/model/config';
 import { InputTimeline } from '../src/shared/realtime/inputTimeline';
 import { createOnlineGame, replayOnline } from '../src/shared/realtime/onlineMatch';
 import type { InputCommit, OnlineConfig, Seat } from '../src/shared/realtime/protocol';
 import { stateHash } from '../src/shared/realtime/stateHash';
 import { advanceGame, type GameInput } from '../src/widgets/Gameplay/model/simulation';
-import { canControlWorm, canPrepareTurn } from '../src/widgets/Gameplay/model/turns';
+import {
+	advanceMatchClock,
+	canControlWorm,
+	canPrepareTurn,
+	startPreparedTurn,
+} from '../src/widgets/Gameplay/model/turns';
 
 const config: OnlineConfig = {
 	matchId: '00000000-0000-4000-8000-000000000000',
@@ -23,6 +29,25 @@ const event = (sequence: number, tick: number, change: InputCommit['change']): I
 	effectiveTick: tick,
 	change,
 });
+it('uses room clock settings for both players and resets the turn to its configured duration', () => {
+	const clock = { matchSeconds: 180, turnSeconds: 25 };
+	const matchConfig = { ...prepareMatch(1, undefined, clock).config, seed: 7 };
+	const a = createOnlineGame(matchConfig);
+	const b = createOnlineGame(matchConfig);
+	for (const { game } of [a, b]) {
+		expect(game.match.matchTimeRemaining).toBe(180);
+		expect(game.match.turnTimeRemaining).toBe(25);
+		game.match.turnTimeRemaining = 2;
+		startPreparedTurn(game);
+		expect(game.match.turnTimeRemaining).toBe(25);
+		game.match.turnTimeRemaining = 0;
+		game.match.turnState = 'TURN_END';
+		advanceMatchClock(game, 1);
+		expect(game.match.matchTimeRemaining).toBe(179);
+		expect(game.match.turnTimeRemaining).toBe(25);
+	}
+});
+
 it('timeline keeps sticky axes, consumes edges once, and rejects late / gapped ordering', () => {
 	const t = new InputTimeline();
 	t.enqueue(event(1, 0, { moveDirection: 1, aimDirection: -1, commands: ['forwardJump'] }));

@@ -8,6 +8,7 @@ import type { GameWorld } from '@entities/World/model/world';
 import { useFrame, useThree } from '@react-three/fiber';
 import { viewportScale } from '@shared/lib/viewport';
 import { Air } from '@widgets/Air';
+import { MIN_CAMERA_ZOOM } from '@widgets/Gameplay/model/camera';
 import type { GameMode } from '@widgets/Gameplay/model/saveGame';
 import type { Game } from '@widgets/Gameplay/model/simulation';
 import { Gameplay } from '@widgets/Gameplay/ui/Gameplay';
@@ -88,7 +89,7 @@ export function WorldScene({
 }) {
 	const size = useThree((state) => state.size);
 	const viewportWidth = size.width / (WORLD_ZOOM * viewportScale(size.width, size.height));
-	const waterWidth = waterSurfaceWidth(world.width, viewportWidth);
+	const waterWidth = waterSurfaceWidth(world.width, viewportWidth / MIN_CAMERA_ZOOM);
 	const waterHeight = world.height / 2 + world.waterLevel;
 	const [wind, setWind] = useState(world.wind);
 	useFrame(() => {

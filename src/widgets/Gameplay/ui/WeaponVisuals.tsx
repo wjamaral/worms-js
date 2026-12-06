@@ -54,10 +54,19 @@ const underwaterFragment = fragmentShader
 		'vec4(mix(c.rgb,vec3(0.28,0.34,0.6),uWaterTint),c.a*uOpacity)'
 	);
 // The blue arrow sheet uses a darker palette background than the red sheet.
-const markerFragment = fragmentShader.replace(
-	'if(distance(c.rgb,',
-	'if(distance(c.rgb,vec3(64.,64.,128.)/255.)<0.01 || distance(c.rgb,'
-);
+const markerFragment = fragmentShader
+	.replace(
+		'uniform float uOpacity;',
+		'uniform float uOpacity; uniform vec3 uPlayerColor; uniform float uTint;'
+	)
+	.replace(
+		'if(distance(c.rgb,',
+		'if(distance(c.rgb,vec3(64.,64.,128.)/255.)<0.01 || distance(c.rgb,'
+	)
+	.replace(
+		'vec4(c.rgb,c.a*uOpacity)',
+		'vec4(mix(c.rgb,uPlayerColor*max(max(c.r,c.g),c.b),uTint),c.a*uOpacity)'
+	);
 /** Fixed meshes, mutable presentation only; no projectile position in React state. */
 export function WeaponVisuals({
 	game,
@@ -120,6 +129,8 @@ export function WeaponVisuals({
 		() => ({
 			uOpacity: { value: 1 },
 			uMap: { value: textures[3] },
+			uPlayerColor: { value: new Color() },
+			uTint: { value: 0 },
 			uFrame: { value: 0 },
 			uFrames: { value: arrow.height / 60 },
 		}),
@@ -217,6 +228,9 @@ export function WeaponVisuals({
 		if (marker.current && markerMaterial.current) {
 			marker.current.visible = Boolean(worm && game.turnMarker && !p && !game.weapon.isCharging);
 			if (worm) marker.current.position.set(worm.position.x, worm.position.y + 104, 10);
+			const color = worm?.color;
+			markerMaterial.current.uniforms.uTint.value = color ? 1 : 0;
+			if (color) markerMaterial.current.uniforms.uPlayerColor.value.set(color);
 			const art = worm?.team === 'BLUE' ? blueArrow : arrow;
 			markerMaterial.current.uniforms.uMap.value = textures[worm?.team === 'BLUE' ? 5 : 3];
 			markerMaterial.current.uniforms.uFrames.value = art.height / 60;

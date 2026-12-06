@@ -1,11 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
+import { DEFAULT_MATCH_CLOCK, isMatchClock } from '../../src/entities/Match/model/clock';
+import { normalizePlayerName } from '../../src/entities/Worm/model/names';
 import {
+	isPartyFormat,
 	MAX_MESSAGE_BYTES,
 	MAX_SIGNAL_BYTES,
 	parseClientMessage,
 	parseSignalMessage,
 	ROOM_ALPHABET,
 	ROOM_ID_PATTERN,
+	SEATS,
 	type Seat,
 	type ServerMessage,
 } from '../../src/shared/realtime/protocol';
@@ -58,6 +62,14 @@ function allowedOrigin(origin: string | null) {
 		return false;
 	}
 }
+function roomClock(params: URLSearchParams) {
+	if (!params.has('matchSeconds') && !params.has('turnSeconds')) return undefined;
+	const clock = {
+		matchSeconds: Number(params.get('matchSeconds') ?? DEFAULT_MATCH_CLOCK.matchSeconds),
+		turnSeconds: Number(params.get('turnSeconds') ?? DEFAULT_MATCH_CLOCK.turnSeconds),
+	};
+	return isMatchClock(clock) ? clock : null;
+}
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const origin = request.headers.get('Origin');
@@ -65,6 +77,9 @@ export default {
 		const url = new URL(request.url);
 		let response: Response;
 		const roster = url.searchParams.get('roster') ?? '3';
+		const party = url.searchParams.get('party');
+		if (url.pathname === '/rooms' && party !== null && !isPartyFormat(party))
+			return error('INVALID_ROSTER', 400);
 		if (url.pathname === '/rooms' && !['1', '2', '3'].includes(roster))
 			return error('INVALID_ROSTER', 400);
 		if (request.method === 'OPTIONS') {
@@ -72,11 +87,20 @@ export default {
 		} else if (url.pathname === '/health' && request.method === 'GET') {
 			response = json({ ok: true, service: 'worms-js-lobby' });
 		} else if (url.pathname === '/rooms' && request.method === 'POST') {
+			const clock = roomClock(url.searchParams);
+			if (clock === null) return error('INVALID_CLOCK', 400);
 			response = error('ROOM_ID_COLLISION', 503);
 			for (let attempt = 0; attempt < 5; attempt++) {
 				const roomId = randomRoomId();
+				const createUrl = new URL(`https://room/${roomId}/create`);
+				createUrl.searchParams.set('roster', roster);
+				if (party) createUrl.searchParams.set('party', party);
+				if (clock) {
+					createUrl.searchParams.set('matchSeconds', String(clock.matchSeconds));
+					createUrl.searchParams.set('turnSeconds', String(clock.turnSeconds));
+				}
 				response = await env.ROOMS.getByName(roomId).fetch(
-					new Request(`https://room/${roomId}/create?roster=${roster}`, { method: 'POST' })
+					new Request(createUrl, { method: 'POST' })
 				);
 				if (response.status !== 409) break;
 			}
@@ -190,11 +214,16 @@ export class GameRoom extends DurableObject<Env> {
 			let lobby = await this.liveLobby();
 			if (action === 'create') {
 				if (lobby) return error('ROOM_EXISTS', 409);
+				const party = url.searchParams.get('party');
+				const clock = roomClock(url.searchParams);
+				if (clock === null) return error('INVALID_CLOCK', 400);
 				lobby = {
 					roomId,
 					hostToken: randomToken(),
 					expiresAt: Date.now() + ROOM_LIFETIME_MS,
 					roster: Number(url.searchParams.get('roster') ?? 3),
+					...(isPartyFormat(party) ? { party } : {}),
+					...(clock ? { clock } : {}),
 				};
 				await this.ctx.storage.put('lobby', lobby);
 				await this.ctx.storage.setAlarm(lobby.expiresAt);
@@ -203,11 +232,12 @@ export class GameRoom extends DurableObject<Env> {
 			if (!lobby) return error('ROOM_NOT_FOUND', 404);
 			if (action === 'join') {
 				if (lobby.matchStarted) return error('MATCH_ALREADY_STARTED', 409);
-				const updated = claimGuest(lobby, randomToken());
+				const token = randomToken();
+				const updated = claimGuest(lobby, token);
 				if (!updated) return error('ROOM_FULL', 409);
 				await this.ctx.storage.put('lobby', updated);
 				this.publish(updated);
-				return json({ roomId, token: updated.guestToken, seat: 'GUEST' });
+				return json({ roomId, token, seat: seatForToken(updated, token) });
 			}
 			if (action !== 'ws' || request.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
 				return error('INVALID_REQUEST', 400);
@@ -230,6 +260,8 @@ export class GameRoom extends DurableObject<Env> {
 					await this.saveMatch(match, lobby);
 				}
 			}
+			if (match?.config.party && !match.config.party.seats.includes(seat))
+				return error('INVALID_TOKEN', 401);
 			if (match && ['ended', 'stopped'].includes(match.phase)) return error('MATCH_FINISHED', 409);
 			const wasConnected = this.sockets().some((ws) => this.attachment(ws).seat === seat);
 			for (const ws of this.sockets()) {
@@ -248,7 +280,8 @@ export class GameRoom extends DurableObject<Env> {
 				// A new connection may arrive before the old close callback (page refresh).
 				for (const m of suspendMatch(match, 'OPPONENT_DISCONNECTED')) this.broadcast(m);
 				this.send(pair[1], { type: 'MATCH_PREPARE', config: match.config, recovering: true });
-				if (this.sockets().length === 2) for (const m of beginRecovery(match)) this.broadcast(m);
+				if (this.sockets().length === (match.config.party?.seats.length ?? 2))
+					for (const m of beginRecovery(match)) this.broadcast(m);
 				await this.saveMatch(match, lobby);
 			}
 			return new Response(null, {
@@ -279,6 +312,7 @@ export class GameRoom extends DurableObject<Env> {
 			}
 			const seat = this.attachment(ws).seat;
 			if (parsed.type === 'SIGNAL') {
+				if (lobby.party) return;
 				if (
 					(parsed.signal.kind === 'offer' && seat !== 'HOST') ||
 					(parsed.signal.kind === 'answer' && seat !== 'GUEST')
@@ -294,13 +328,25 @@ export class GameRoom extends DurableObject<Env> {
 				this.send(ws, { type: 'PONG', id: parsed.id });
 				return;
 			}
+			if (parsed.type === 'SET_PLAYER_NAME') {
+				if (lobby.party !== 'freeForAll' || lobby.matchStarted) return;
+				lobby.names ??= {};
+				const name = normalizePlayerName(parsed.name);
+				if (name) lobby.names[seat] = name;
+				else delete lobby.names[seat];
+				await this.ctx.storage.put('lobby', lobby);
+				this.publish(lobby);
+				return;
+			}
 			if (parsed.type === 'LEAVE') {
 				if (seat === 'HOST' && !lobby.matchStarted) {
 					await this.expire();
 					return;
 				}
 				if (!lobby.matchStarted) {
-					delete lobby.guestToken;
+					if (lobby.names) delete lobby.names[seat];
+					if (lobby.party && lobby.players) delete lobby.players[seat];
+					else delete lobby.guestToken;
 					await this.ctx.storage.put('lobby', lobby);
 				}
 				const match = await this.loadMatch();
@@ -332,7 +378,18 @@ export class GameRoom extends DurableObject<Env> {
 					this.send(ws, { type: 'ERROR', code: 'START_FORBIDDEN' });
 					return;
 				}
-				const match = prepareMatch(lobby.roster ?? 3);
+				const seats = new Set(this.sockets().map((socket) => this.attachment(socket).seat));
+				const roster = SEATS.filter((candidate) => seats.has(candidate));
+				const party = lobby.party
+					? {
+							format: lobby.party,
+							seats: roster,
+							...(lobby.party === 'freeForAll' && lobby.names
+								? { names: roster.map((player) => lobby.names?.[player] ?? '') }
+								: {}),
+						}
+					: undefined;
+				const match = prepareMatch(lobby.roster ?? 3, party, lobby.clock);
 				lobby.matchStarted = true;
 				lobby.expiresAt = Date.now() + ROOM_LIFETIME_MS;
 				await this.ctx.storage.put({ lobby, match });

@@ -340,6 +340,74 @@
 	margin: 0 auto calc(12 * var(--ui-unit));
 	text-align: center;
 }
+.clockFields {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	align-items: center;
+	gap: calc(8 * var(--ui-unit)) calc(20 * var(--ui-unit));
+	color: #ddd5ef;
+}
+
+.clockFields p {
+	flex-basis: 100%;
+	text-align: center;
+}
+
+.playerNames {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(230 * var(--ui-unit))), 1fr));
+	gap: calc(8 * var(--ui-unit));
+}
+
+.playerName {
+	display: flex;
+	align-items: center;
+	gap: calc(8 * var(--ui-unit));
+	color: #ddd5ef;
+}
+
+.playerName input {
+	flex: 1;
+	min-width: 0;
+}
+
+.playerColor {
+	flex: 0 0 calc(12 * var(--ui-unit));
+	height: calc(12 * var(--ui-unit));
+	border-radius: 50%;
+}
+
+.setupSelect {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: calc(12 * var(--ui-unit));
+	margin-bottom: calc(12 * var(--ui-unit));
+	color: #ddd5ef;
+}
+
+.setupSelect select,
+.playerName input {
+	background: #282c49;
+	color: #fff;
+	border: 1px solid #a9aac5;
+	border-radius: calc(6 * var(--ui-unit));
+	padding: calc(6 * var(--ui-unit));
+	font: inherit;
+}
+
+.clockFields input {
+	flex: 0 0 84px;
+	width: 84px;
+	min-height: 44px;
+	padding-inline: 10px;
+	font-size: 20px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
 .options {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);

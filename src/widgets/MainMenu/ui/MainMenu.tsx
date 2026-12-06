@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+	DEFAULT_MATCH_CLOCK,
+	isMatchClock,
+	MATCH_CLOCK_LIMITS,
+	type MatchClock,
+} from '../../../entities/Match/model/clock';
+import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
+import type { PartyFormat } from '../../../entities/Match/model/match';
+import { PLAYER_NAME_LIMIT } from '../../../entities/Worm/model/names';
 import { useI18n } from '../../../shared/i18n';
 import type { TranslationKey } from '../../../shared/i18n/translations';
 import type { LobbyClient } from '../../../shared/realtime/client';
@@ -25,7 +34,13 @@ export function MainMenu({
 	onLoad,
 	onlineClient,
 }: {
-	onStart: (count: number, mode: 'pvp' | 'bot') => Promise<void>;
+	onStart: (
+		count: number,
+		mode: 'pvp' | 'bot',
+		party?: PartyFormat,
+		playerNames?: string[],
+		clock?: MatchClock
+	) => Promise<void>;
 	onLoad: (save: SavedGame) => void;
 	onlineClient: LobbyClient;
 }) {
@@ -33,8 +48,18 @@ export function MainMenu({
 	const [screen, setScreen] = useState<'home' | 'setup' | 'controls' | 'about' | 'lobby'>('home');
 	const [inviteRoom, setInviteRoom] = useState<string>();
 	const [count, setCount] = useState(3);
+	const [matchMinutes, setMatchMinutes] = useState(String(DEFAULT_MATCH_CLOCK.matchSeconds / 60));
+	const [turnSeconds, setTurnSeconds] = useState(String(DEFAULT_MATCH_CLOCK.turnSeconds));
+	const clock = useMemo(
+		() => ({ matchSeconds: Number(matchMinutes) * 60, turnSeconds: Number(turnSeconds) }),
+		[matchMinutes, turnSeconds]
+	);
+	const [party, setParty] = useState<PartyFormat>();
+	const [players, setPlayers] = useState(4);
+	const [playerNames, setPlayerNames] = useState<Record<number, string>>({});
 	const [lobbyRoster, setLobbyRoster] = useState<number>();
 	const [selectedMode, setSelectedMode] = useState<'pvp' | 'bot' | 'lobby'>('pvp');
+	const validClock = selectedMode === 'bot' || isMatchClock(clock);
 	const [saved, setSaved] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<TranslationKey>();
@@ -109,7 +134,7 @@ export function MainMenu({
 		}
 	};
 	const start = async () => {
-		if (busy) return;
+		if (busy || !validClock) return;
 		if (selectedMode === 'lobby') {
 			navigate('lobby');
 			return;
@@ -117,7 +142,16 @@ export function MainMenu({
 		setBusy(true);
 		setError(undefined);
 		try {
-			await onStart(count, selectedMode);
+			const format = selectedMode === 'bot' ? undefined : party;
+			await onStart(
+				format ? players : count,
+				selectedMode,
+				format,
+				format === 'freeForAll'
+					? Array.from({ length: players }, (_, index) => playerNames[index] ?? '')
+					: undefined,
+				selectedMode === 'pvp' ? clock : undefined
+			);
 		} catch {
 			setError('startError');
 		} finally {
@@ -135,6 +169,8 @@ export function MainMenu({
 		['Q', 'switchWeapon'],
 		['1–5', 'fuse'],
 		[t('rightMouse'), 'weaponMenu'],
+		[t('mouseWheel'), 'cameraZoom'],
+		[t('leftDrag'), 'cameraPan'],
 		['Esc', 'pause'],
 	];
 	return (
@@ -242,6 +278,8 @@ export function MainMenu({
 							<h1 ref={title} tabIndex={-1} className={styles.heading}>
 								{t(screen === 'setup' ? 'newGame' : screen)}
 								{screen === 'lobby' &&
+									!party &&
+									!onlineClient.snapshot.room?.party &&
 									(lobbyRoster !== undefined || !inviteRoom) &&
 									` ${lobbyRoster ?? count} VS ${lobbyRoster ?? count}`}
 							</h1>
@@ -250,6 +288,8 @@ export function MainMenu({
 							<OnlineLobby
 								client={onlineClient}
 								count={count}
+								party={party}
+								clock={clock}
 								roomId={inviteRoom}
 								onLeave={() => navigate('home')}
 							/>
@@ -280,35 +320,123 @@ export function MainMenu({
 									</fieldset>
 									<fieldset className={styles.fieldset}>
 										<legend>{t('roster')}</legend>
+										{selectedMode !== 'bot' && (
+											<label className={styles.setupSelect}>
+												{t('partyFormat')}
+												<select
+													value={party ?? ''}
+													onChange={(event) => {
+														const value = event.target.value;
+														setParty(
+															value === 'teams' || value === 'freeForAll' ? value : undefined
+														);
+													}}
+												>
+													<option value=''>{t('classicFormat')}</option>
+													<option value='teams'>{t('partyTeams')}</option>
+													<option value='freeForAll'>{t('partyFreeForAll')}</option>
+												</select>
+											</label>
+										)}
+										{party && selectedMode === 'pvp' && (
+											<label className={styles.setupSelect}>
+												{t('playerCount')}
+												<select
+													value={players}
+													onChange={(event) => setPlayers(Number(event.target.value))}
+												>
+													{Array.from({ length: 9 }, (_, index) => index + 2).map((value) => (
+														<option key={value} value={value}>
+															{value}
+														</option>
+													))}
+												</select>
+											</label>
+										)}
+										{party === 'freeForAll' && selectedMode === 'pvp' && (
+											<div className={styles.playerNames}>
+												{FREE_FOR_ALL_COLORS.slice(0, players).map((color, index) => (
+													<label key={color} className={styles.playerName}>
+														<span
+															aria-hidden='true'
+															className={styles.playerColor}
+															style={{ background: color }}
+														/>
+														<span>
+															{t('playerName')} {index + 1}
+														</span>
+														<input
+															value={playerNames[index] ?? ''}
+															maxLength={PLAYER_NAME_LIMIT}
+															onChange={(event) => {
+																const name = event.currentTarget.value;
+																setPlayerNames((current) => ({ ...current, [index]: name }));
+															}}
+														/>
+													</label>
+												))}
+											</div>
+										)}
 										<div className={styles.options}>
-											{([1, 2, 3] as const).map((value, i) => (
-												<label key={value} className={styles.option}>
-													<input
-														type='radio'
-														name='roster'
-														value={value}
-														checked={count === value}
-														onChange={() => setCount(value)}
-													/>
-													<strong>{t((['duel', 'pairs', 'squads'] as const)[i])}</strong>
-													<span className={styles.count}>
-														{value}
-														<em>vs</em>
-														{value}
-													</span>
-												</label>
-											))}
+											{(!party || selectedMode === 'bot') &&
+												([1, 2, 3] as const).map((value, i) => (
+													<label key={value} className={styles.option}>
+														<input
+															type='radio'
+															name='roster'
+															value={value}
+															checked={count === value}
+															onChange={() => setCount(value)}
+														/>
+														<strong>{t((['duel', 'pairs', 'squads'] as const)[i])}</strong>
+														<span className={styles.count}>
+															{value}
+															<em>vs</em>
+															{value}
+														</span>
+													</label>
+												))}
 										</div>
 									</fieldset>
+									{selectedMode !== 'bot' && (
+										<fieldset className={styles.fieldset}>
+											<legend>{t('roomClock')}</legend>
+											<div className={styles.clockFields}>
+												<label className={styles.playerName}>
+													<span>{t('matchMinutes')}</span>
+													<input
+														type='number'
+														min={MATCH_CLOCK_LIMITS.matchMinutes.min}
+														max={MATCH_CLOCK_LIMITS.matchMinutes.max}
+														step={1}
+														value={matchMinutes}
+														onChange={(event) => setMatchMinutes(event.currentTarget.value)}
+													/>
+												</label>
+												<label className={styles.playerName}>
+													<span>{t('turnSeconds')}</span>
+													<input
+														type='number'
+														min={MATCH_CLOCK_LIMITS.turnSeconds.min}
+														max={MATCH_CLOCK_LIMITS.turnSeconds.max}
+														step={1}
+														value={turnSeconds}
+														onChange={(event) => setTurnSeconds(event.currentTarget.value)}
+													/>
+												</label>
+												{!isMatchClock(clock) && <p role='alert'>{t('invalidRoomClock')}</p>}
+											</div>
+										</fieldset>
+									)}
 								</div>
 								<div className={styles.startRow}>
 									<button
 										type='button'
 										className={styles.primary}
-										disabled={busy}
+										disabled={busy || !validClock}
 										onClick={() => void start()}
 									>
-										{t(busy ? 'starting' : 'start')}
+										{t(selectedMode === 'lobby' ? 'createRoom' : busy ? 'starting' : 'start')}
 									</button>
 								</div>
 							</>

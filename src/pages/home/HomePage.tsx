@@ -1,5 +1,6 @@
 'use client';
-import type { MatchConfig } from '@entities/Match/model/match';
+import type { MatchClock } from '@entities/Match/model/clock';
+import { type MatchConfig, type PartyFormat, partyCounts } from '@entities/Match/model/match';
 import { WORLD_ZOOM } from '@entities/World/model/presentation';
 import { Canvas } from '@react-three/fiber';
 import { initializeLanguage, useI18n } from '@shared/i18n';
@@ -96,23 +97,37 @@ export const HomePage = () => {
 		};
 	}, [onlineClient]);
 	const statusRef = useRef<HTMLOutputElement>(null);
-	const start = useCallback(async (count: number, mode: 'pvp' | 'bot') => {
-		const config: MatchConfig = {
-			RED: count,
-			BLUE: count,
-			mode:
-				mode === 'bot' ? { type: 'bot', humanTeam: 'RED', botTeam: 'BLUE' } : { type: 'hotseat' },
-		};
-		const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-		const viewport = logicalViewport(window.innerWidth, window.innerHeight);
-		const world = createMatchWorld(viewport.width, viewport.height, seed, config);
-		const game = createGame(world, config);
-		await deleteSavedGame();
-		setSession({ world, game, mode });
-		setGeneration((value) => value + 1);
-		setSceneReady(false);
-		setExited(false);
-	}, []);
+	const start = useCallback(
+		async (
+			count: number,
+			mode: 'pvp' | 'bot',
+			party?: PartyFormat,
+			playerNames?: string[],
+			clock?: MatchClock
+		) => {
+			const config: MatchConfig = {
+				clock,
+				...(party ? { ...partyCounts(count), party, playerNames } : { RED: count, BLUE: count }),
+				mode:
+					mode === 'bot' ? { type: 'bot', humanTeam: 'RED', botTeam: 'BLUE' } : { type: 'hotseat' },
+			};
+			const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+			const viewport = logicalViewport(window.innerWidth, window.innerHeight);
+			const world = createMatchWorld(
+				party ? Math.max(viewport.width, 576) : viewport.width,
+				party ? Math.max(viewport.height, 480) : viewport.height,
+				seed,
+				config
+			);
+			const game = createGame(world, config);
+			await deleteSavedGame();
+			setSession({ world, game, mode });
+			setGeneration((value) => value + 1);
+			setSceneReady(false);
+			setExited(false);
+		},
+		[]
+	);
 	const load = useCallback((save: SavedGame) => {
 		const restored = restoreSnapshot(save);
 		setSession(restored);

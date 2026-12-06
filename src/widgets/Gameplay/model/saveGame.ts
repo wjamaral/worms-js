@@ -1,4 +1,5 @@
 import { isBotTurn } from '../../../entities/Bot/model/controller';
+import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
 import { validateMode } from '../../../entities/Match/model/match';
 import { TerrainModel } from '../../../entities/Terrain/model/terrain';
 import type { GameWorld } from '../../../entities/World/model/world';
@@ -45,7 +46,9 @@ export function restoreSnapshot(snapshot: SavedGame): {
 		throw new Error('Invalid saved world');
 	if (!(snapshot.terrain instanceof Uint8Array) || snapshot.terrain.length !== width * height)
 		throw new Error('Invalid saved terrain');
-	const game = structuredClone(snapshot.game);
+	const game: Game & { fuseNotice?: { fuse: number; until: number } | null } = structuredClone(
+		snapshot.game
+	);
 	if (
 		!game?.match ||
 		!Array.isArray(game.worms) ||
@@ -56,8 +59,12 @@ export function restoreSnapshot(snapshot: SavedGame): {
 		!Number.isFinite(game.time)
 	)
 		throw new Error('Invalid saved match');
+	if (game.weaponNotice === undefined)
+		game.weaponNotice = game.fuseNotice ? { weapon: 'grenade', ...game.fuseNotice } : null;
+	delete game.fuseNotice;
 	for (const team of ['RED', 'BLUE'] as const)
-		if (![1, 2, 3].includes(game.match.config[team])) throw new Error('Invalid saved roster');
+		if (!(game.match.config.party ? [1, 2, 3, 4, 5] : [1, 2, 3]).includes(game.match.config[team]))
+			throw new Error('Invalid saved roster');
 	// Older v1 bot saves had only the outer mode. Preserve compatibility with explicit teams.
 	game.match.config.mode = validateMode(
 		game.match.config.mode ??
@@ -69,6 +76,12 @@ export function restoreSnapshot(snapshot: SavedGame): {
 	if ((snapshot.mode === 'bot') !== (game.match.config.mode.type === 'bot'))
 		throw new Error('Conflicting saved mode');
 	// Legacy saves had a shared selection. Only the current team's choice is recoverable.
+	if (game.match.config.party) game.playerWeapons ??= {};
+	if (game.match.config.party === 'freeForAll') {
+		for (const worm of game.worms) {
+			worm.color ??= FREE_FOR_ALL_COLORS[game.match.turnOrder.indexOf(worm.id)];
+		}
+	}
 	if (!game.teamWeapons) {
 		game.teamWeapons = { RED: 'bazooka', BLUE: 'bazooka' };
 		const owner = game.worms.find(

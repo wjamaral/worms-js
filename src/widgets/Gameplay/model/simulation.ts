@@ -4,6 +4,7 @@ import {
 	createExplosionState,
 	resolveExplosions,
 } from '../../../entities/Explosion/model/explosion';
+import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
 import { createMatch, type MatchConfig } from '../../../entities/Match/model/match';
 import {
 	launchProjectile,
@@ -25,6 +26,7 @@ import {
 	createHealthFeedback,
 	healthFeedbackReady,
 } from '../../../entities/Worm/model/healthFeedback';
+import { normalizePlayerName } from '../../../entities/Worm/model/names';
 import { NO_INPUT, stepWorm, type WormInput } from '../../../entities/Worm/model/physics';
 import { spawnWorms } from '../../../entities/Worm/model/spawn';
 import { killWorm } from '../../../entities/Worm/model/worm';
@@ -58,19 +60,37 @@ export type GameInput = {
 	commands: Command[];
 };
 export function createGame(world: GameWorld, counts?: MatchConfig) {
-	const spawn = spawnWorms(world, counts ? { RED: counts.RED, BLUE: counts.BLUE } : undefined);
+	const spawn = spawnWorms(
+		world,
+		counts ? { RED: counts.RED, BLUE: counts.BLUE } : undefined,
+		counts?.party
+	);
+	const match = createMatch(spawn.worms, counts);
+	if (counts?.party === 'freeForAll') {
+		for (const [index, id] of match.turnOrder.entries()) {
+			const worm = spawn.worms.find((candidate) => candidate.id === id);
+			if (!worm) continue;
+			worm.color = FREE_FOR_ALL_COLORS[index];
+			worm.name = normalizePlayerName(counts.playerNames?.[index] ?? '') || worm.name;
+		}
+	}
 	return {
 		...spawn,
 		paused: false,
 		healthFeedback: new Map(spawn.worms.map((worm) => [worm.id, createHealthFeedback(worm.hp)])),
-		match: createMatch(spawn.worms, counts),
+		match,
 		inputNeedsNeutral: true,
 		time: 0,
 		accumulator: 0,
 		pendingCommands: [] as Command[],
 		weapon: createWeaponState(),
 		teamWeapons: { RED: 'bazooka' as WeaponType, BLUE: 'bazooka' as WeaponType },
-		fuseNotice: null as { fuse: number; until: number } | null,
+		...(counts?.party ? { playerWeapons: {} as Partial<Record<string, WeaponType>> } : {}),
+		weaponNotice: null as
+			| (({ weapon: 'grenade'; fuse: number } | { weapon: 'bazooka'; fuse?: never }) & {
+					until: number;
+			  })
+			| null,
 		projectiles: [] as Projectile[],
 		lastShotResult: null as ShotResult | null,
 		explosions: createExplosionState(),
@@ -171,13 +191,19 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 							: 'bazooka'
 						: command;
 				game.weapon.selectedWeapon = selected;
-				if (shooter) game.teamWeapons[shooter.team] = selected;
-				game.fuseNotice =
-					selected === 'grenade' ? { fuse: game.weapon.grenadeFuse, until: game.time + 2 } : null;
+				if (shooter && !game.playerWeapons) game.teamWeapons[shooter.team] = selected;
+				game.weaponNotice =
+					selected === 'grenade'
+						? { weapon: selected, fuse: game.weapon.grenadeFuse, until: game.time + 2 }
+						: { weapon: selected, until: game.time + 2 };
 			} else if (command.startsWith('fuse')) {
 				game.weapon.grenadeFuse = Number(command.slice(4));
 				if (game.weapon.selectedWeapon === 'grenade')
-					game.fuseNotice = { fuse: game.weapon.grenadeFuse, until: game.time + 2 };
+					game.weaponNotice = {
+						weapon: 'grenade',
+						fuse: game.weapon.grenadeFuse,
+						until: game.time + 2,
+					};
 			} else if (command === 'forwardJump') intentions.forwardJumpPressed = true;
 			else if (command === 'highJump') {
 				intentions.backflipPressed = intentions.highJumpPressed;

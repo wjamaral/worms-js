@@ -4,16 +4,17 @@ import { useI18n } from '@shared/i18n';
 import { useRef } from 'react';
 import type { Game } from '../model/simulation';
 
-export function FuseNotice({ game }: { game: Game }) {
+export function WeaponNotice({ game }: { game: Game }) {
 	const { t } = useI18n();
 	const ref = useRef<HTMLOutputElement>(null);
 	useFrame(() => {
-		const notice = game.fuseNotice,
+		const notice = game.weaponNotice,
 			element = ref.current;
 		if (!element) return;
 		element.hidden =
-			!notice || game.time >= notice.until || game.weapon.selectedWeapon !== 'grenade';
-		if (notice)
+			!notice || game.time >= notice.until || game.weapon.selectedWeapon !== notice.weapon;
+		if (notice?.weapon === 'bazooka') element.textContent = t('bazooka');
+		else if (notice?.weapon === 'grenade')
 			element.textContent = `${t('grenade')}, ${notice.fuse} ${t('seconds')}, ${t('minBounce')}`;
 	});
 	return (
@@ -26,7 +27,7 @@ export function FuseNotice({ game }: { game: Game }) {
 			<output
 				ref={ref}
 				hidden
-				data-testid='grenade-fuse-notice'
+				data-testid='weapon-notice'
 				style={{
 					position: 'absolute',
 					top: 'calc(8 * var(--ui-unit))',

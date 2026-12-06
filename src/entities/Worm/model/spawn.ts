@@ -1,3 +1,4 @@
+import type { PartyFormat } from '../../Match/model/match';
 import { seededRandom } from '../../Terrain/model/terrain';
 import type { GameWorld } from '../../World/model/world';
 import { SPAWN, WORM } from './config';
@@ -7,10 +8,14 @@ import { createWorm, type Team, type Worm } from './worm';
 
 export type TeamCounts = Record<Team, number>;
 
-export function spawnWorms(world: GameWorld, counts: TeamCounts = { RED: 3, BLUE: 3 }) {
+export function spawnWorms(
+	world: GameWorld,
+	counts: TeamCounts = { RED: 3, BLUE: 3 },
+	party?: PartyFormat
+) {
 	for (const count of Object.values(counts))
-		if (!Number.isInteger(count) || count < 1 || count > 3)
-			throw new RangeError('Each team must request 1–3 worms');
+		if (!Number.isInteger(count) || count < 1 || count > (party ? 5 : 3))
+			throw new RangeError('Invalid team size for this match format');
 	const worms: Worm[] = [];
 	const names = wormNames(world.seed);
 	const random = seededRandom(world.seed ^ 0x5702);
@@ -22,7 +27,7 @@ export function spawnWorms(world: GameWorld, counts: TeamCounts = { RED: 3, BLUE
 			worms.some(
 				(worm) =>
 					Math.abs(worm.position.x - x) <
-					(worm.team === team ? SPAWN.teammateDistance : SPAWN.opponentDistance)
+					(party || worm.team === team ? SPAWN.teammateDistance : SPAWN.opponentDistance)
 			)
 		)
 			return;
@@ -49,7 +54,8 @@ export function spawnWorms(world: GameWorld, counts: TeamCounts = { RED: 3, BLUE
 			attempt++
 		) {
 			// Prefer opposing halves; fallback can use the entire island but preserves spacing.
-			const fraction = (team === 'RED' ? 0 : 0.5) + random() * 0.5;
+			const fraction =
+				party === 'freeForAll' ? random() : (team === 'RED' ? 0 : 0.5) + random() * 0.5;
 			trySpawn(team, world.terrain.left + margin + fraction * span);
 		}
 		for (let index = 0; index < SPAWN.fallbackCandidates && teamCount() < counts[team]; index++)

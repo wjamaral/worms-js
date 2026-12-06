@@ -51,7 +51,7 @@ export type WormPresentation = {
 	activeWormId?: string | null;
 	shotActive?: boolean;
 	healthFeedback?: Map<string, HealthFeedback>;
-	winner?: Worm['team'] | 'DRAW' | null;
+	winner?: import('../../Match/model/match').MatchResult;
 };
 export function WormVisual({
 	worm,
@@ -134,7 +134,10 @@ export function WormVisual({
 			? graveMotion.current?.visible === true
 			: !drowning || drowningVisible(drawY, screenBottom);
 		group.current.position.set(x, graveVisible ? (graveMotion.current?.y ?? y) : drawY, 6);
-		const name = worm.alive && presentation.winner === worm.team ? 'winner' : spriteName(worm);
+		const name =
+			worm.alive && (presentation.winner === worm.team || presentation.winner === worm.id)
+				? 'winner'
+				: spriteName(worm);
 		const clip = SPRITES[name];
 		const frames = clip.image.height / 60;
 		const clock = worm.jumpType && !worm.grounded ? worm.jumpTime : worm.stateTime;

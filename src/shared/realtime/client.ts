@@ -1,6 +1,10 @@
+import { isMatchClock, type MatchClock } from '../../entities/Match/model/clock';
+import type { PartyFormat } from '../../entities/Match/model/match';
 import { type PeerMessage, PeerTransport } from './peer';
 import {
 	type ClientMessage,
+	isPartyFormat,
+	isSeat,
 	MAX_MESSAGE_BYTES,
 	ONLINE,
 	type OnlineConfig,
@@ -8,10 +12,10 @@ import {
 	ROOM_ID_PATTERN,
 	type RoomCredential,
 	type RoomState,
-	type Seat,
 	type ServerMessage,
 	validChange,
 	validPeerProgress,
+	validPlayerName,
 	validTick,
 } from './protocol';
 
@@ -27,9 +31,6 @@ export type LobbyView = {
 	peerPing?: number;
 	transport?: 'p2p' | 'websocket-fallback';
 };
-function isSeat(value: unknown): value is Seat {
-	return value === 'HOST' || value === 'GUEST';
-}
 export function parseServerMessage(raw: string): ServerMessage | null {
 	if (new TextEncoder().encode(raw).byteLength > 24000) return null;
 	try {
@@ -112,6 +113,20 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 					c.seed >= 0 &&
 					c.seed <= 0xffffffff &&
 					[1, 2, 3].includes(c.roster) &&
+					(c.clock === undefined || isMatchClock(c.clock)) &&
+					(c.party === undefined ||
+						(isPartyFormat(c.party?.format) &&
+							Array.isArray(c.party.seats) &&
+							c.party.seats.length >= 2 &&
+							c.party.seats.length <= 10 &&
+							c.party.seats[0] === 'HOST' &&
+							new Set(c.party.seats).size === c.party.seats.length &&
+							c.party.seats.every(isSeat) &&
+							(c.party.names === undefined ||
+								(c.party.format === 'freeForAll' &&
+									Array.isArray(c.party.names) &&
+									c.party.names.length === c.party.seats.length &&
+									c.party.names.every(validPlayerName))))) &&
 					c.worldWidth === 1280 &&
 					c.worldHeight === 720 &&
 					(message.recovering === undefined || typeof message.recovering === 'boolean')
@@ -127,7 +142,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 			case 'PROGRESS':
 				return typeof message.matchId === 'string' &&
 					validTick(message.hostTick) &&
-					validTick(message.guestTick)
+					validTick(message.guestTick) &&
+					(message.minTick === undefined || validTick(message.minTick))
 					? message
 					: null;
 			case 'INPUT_COMMIT':
@@ -167,7 +183,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 					['hostConnected', 'guestConnected', 'ready', 'full'].every(
 						(key) => typeof state[key] === 'boolean'
 					) &&
-					Number.isFinite(state.expiresAt)
+					Number.isFinite(state.expiresAt) &&
+					(state.clock === undefined || isMatchClock(state.clock))
 					? message
 					: null;
 			}
@@ -196,7 +213,14 @@ export class LobbyClient {
 	}
 	private ensurePeer() {
 		const seat = this.view.credential?.seat;
-		if (this.peer || !seat || typeof RTCPeerConnection === 'undefined') return;
+		if (
+			this.peer ||
+			(seat !== 'HOST' && seat !== 'GUEST') ||
+			this.view.room?.party ||
+			this.view.match?.party ||
+			typeof RTCPeerConnection === 'undefined'
+		)
+			return;
 		this.peer = new PeerTransport(
 			seat,
 			(m) => this.send(m),
@@ -308,7 +332,7 @@ export class LobbyClient {
 			throw new Error('INVALID_RESPONSE');
 		return data;
 	}
-	private async enter(roomId?: string, roster = 3) {
+	private async enter(roomId?: string, roster = 3, party?: PartyFormat, clock?: MatchClock) {
 		if (this.view.status === 'connecting') return;
 		this.disconnect();
 		this.terminal = false;
@@ -320,9 +344,15 @@ export class LobbyClient {
 		for (const listener of this.listeners) listener(this.view);
 		try {
 			if (roomId && !ROOM_ID_PATTERN.test(roomId)) throw new Error('INVALID_ROOM_ID');
+			const params = new URLSearchParams({ roster: String(roster) });
+			if (party) params.set('party', party);
+			if (clock) {
+				params.set('matchSeconds', String(clock.matchSeconds));
+				params.set('turnSeconds', String(clock.turnSeconds));
+			}
 			const credential = roomId
 				? (this.saved(roomId) ?? (await this.reserve(`/rooms/${roomId}/join`)))
-				: await this.reserve(`/rooms?roster=${roster}`);
+				: await this.reserve(`/rooms?${params}`);
 			if (generation !== this.generation) return;
 			try {
 				sessionStorage.setItem(this.storageKey(credential.roomId), JSON.stringify(credential));
@@ -338,8 +368,8 @@ export class LobbyClient {
 				});
 		}
 	}
-	createRoom(roster = 3) {
-		return this.enter(undefined, roster);
+	createRoom(roster = 3, party?: PartyFormat, clock?: MatchClock) {
+		return this.enter(undefined, roster, party, clock);
 	}
 	joinRoom(roomId: string) {
 		return this.enter(roomId.trim().toUpperCase());
@@ -368,7 +398,8 @@ export class LobbyClient {
 				this.peer?.accept(message, message.from);
 			}
 			if (message.type === 'PLAYER_LEFT') this.resetPeer();
-			if (message.type === 'ROOM_STATE' && message.state.ready) this.ensurePeer();
+			if (message.type === 'ROOM_STATE' && message.state.ready && !message.state.party)
+				this.ensurePeer();
 			for (const listener of this.messageListeners) listener(message);
 			if (message.type === 'MATCH_SUSPENDED') this.resetPeer();
 			if (message.type === 'RECOVERY_FLUSH') {

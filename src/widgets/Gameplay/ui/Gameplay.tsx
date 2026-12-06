@@ -17,8 +17,11 @@ import {
 	aftermathWorm,
 	createCameraControl,
 	createShotCamera,
+	followActiveCamera,
 	panCamera,
 	shotCameraTarget,
+	wheelCameraZoom,
+	zoomCameraAt,
 } from '../model/camera';
 import { GameplayControls } from '../model/controls';
 import { matchOutro } from '../model/matchPresentation';
@@ -33,9 +36,9 @@ import {
 } from '../model/simulation';
 import { canControlWorm, canPrepareTurn } from '../model/turns';
 import { DrowningVisuals } from './DrowningVisuals';
-import { FuseNotice } from './FuseNotice';
 import { MatchHud } from './MatchHud';
 import { PauseMenu } from './PauseMenu';
+import { WeaponNotice } from './WeaponNotice';
 import { WeaponOverlay } from './WeaponOverlay';
 import { WeaponVisuals } from './WeaponVisuals';
 
@@ -85,14 +88,14 @@ export function Gameplay({
 	const { t } = useI18n();
 	const controls = useMemo(() => new GameplayControls(), []);
 	const { camera, size, gl } = useThree();
-	const zoom = WORLD_ZOOM * viewportScale(size.width, size.height);
+	const baseZoom = WORLD_ZOOM * viewportScale(size.width, size.height);
+	const cameraControl = useMemo(() => createCameraControl(), []);
 	useEffect(() => {
 		if (camera instanceof OrthographicCamera) {
-			camera.zoom = zoom;
+			camera.zoom = baseZoom * cameraControl.zoomScale;
 			camera.updateProjectionMatrix();
 		}
-	}, [camera, zoom]);
-	const cameraControl = useMemo(() => createCameraControl(), []);
+	}, [camera, cameraControl, baseZoom]);
 	const presentation = useMemo<WormPresentation>(() => ({ interpolationAlpha: 0 }), []);
 	const lastStatus = useRef(-Infinity);
 
@@ -140,8 +143,83 @@ export function Gameplay({
 		};
 	}, [controls, game, gl, sessionActive, online]);
 	useEffect(() => {
+		if (!sessionActive || !(camera instanceof OrthographicCamera)) return;
+		const canvas = gl.domElement;
+		let drag: { id: number; x: number; y: number } | undefined;
+		const cursor = canvas.style.cursor;
+		const blocked = () => game.paused || online?.menuOpen || canvas.dataset.weaponMenu;
+		const inspect = () => {
+			cameraControl.inspecting = true;
+			cameraControl.following = false;
+			cameraControl.panDirection = 0;
+		};
+		const position = (x: number, y: number) => {
+			camera.position.x = clampCameraX(x, world.width, (camera.right - camera.left) / camera.zoom);
+			camera.position.y = Math.max(world.terrain.bottom, Math.min(layout.cloudTop, y));
+		};
+		const wheel = (event: WheelEvent) => {
+			if (blocked() || event.ctrlKey || event.metaKey) return;
+			const bounds = canvas.getBoundingClientRect();
+			if (!bounds.width || !bounds.height) return;
+			event.preventDefault();
+			const pixels =
+				event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1);
+			const scale = wheelCameraZoom(cameraControl.zoomScale, pixels);
+			if (scale === cameraControl.zoomScale) return;
+			const zoom = baseZoom * scale;
+			const next = zoomCameraAt(
+				camera.position,
+				{
+					x: ((event.clientX - bounds.left) / bounds.width - 0.5) * (camera.right - camera.left),
+					y: (0.5 - (event.clientY - bounds.top) / bounds.height) * (camera.top - camera.bottom),
+				},
+				camera.zoom,
+				zoom
+			);
+			inspect();
+			cameraControl.zoomScale = scale;
+			camera.zoom = zoom;
+			camera.updateProjectionMatrix();
+			position(next.x, next.y);
+		};
+		const start = (event: PointerEvent) => {
+			if (blocked() || event.button !== 0 || event.pointerType !== 'mouse' || drag) return;
+			drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+			canvas.setPointerCapture(event.pointerId);
+		};
+		const finish = () => {
+			const id = drag?.id;
+			drag = undefined;
+			cameraControl.dragging = false;
+			panCamera(cameraControl, 0);
+			canvas.style.cursor = cursor;
+			if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+		};
+		const end = (event: PointerEvent) => {
+			if (event.pointerId === drag?.id) finish();
+		};
 		const move = (event: PointerEvent) => {
-			const bounds = gl.domElement.getBoundingClientRect();
+			const bounds = canvas.getBoundingClientRect();
+			if (drag?.id === event.pointerId) {
+				if (blocked() || !(event.buttons & 1)) {
+					finish();
+					return;
+				}
+				const dx = event.clientX - drag.x;
+				const dy = event.clientY - drag.y;
+				if (!bounds.width || !bounds.height || (!cameraControl.dragging && Math.hypot(dx, dy) < 3))
+					return;
+				inspect();
+				cameraControl.dragging = true;
+				canvas.style.cursor = 'grabbing';
+				position(
+					camera.position.x - (dx * (camera.right - camera.left)) / (bounds.width * camera.zoom),
+					camera.position.y + (dy * (camera.top - camera.bottom)) / (bounds.height * camera.zoom)
+				);
+				drag.x = event.clientX;
+				drag.y = event.clientY;
+				return;
+			}
 			const inside =
 				event.clientX >= bounds.left &&
 				event.clientX <= bounds.right &&
@@ -150,7 +228,7 @@ export function Gameplay({
 			panCamera(
 				cameraControl,
 				edgePanDirection(
-					inside && canControlWorm(game) && !gl.domElement.dataset.weaponMenu
+					inside && !cameraControl.inspecting && canControlWorm(game) && !blocked()
 						? event.clientX - bounds.left
 						: null,
 					bounds.width
@@ -159,14 +237,25 @@ export function Gameplay({
 		};
 		const leave = () => panCamera(cameraControl, 0);
 		window.addEventListener('pointermove', move);
-		window.addEventListener('blur', leave);
-		gl.domElement.addEventListener('pointerleave', leave);
+		window.addEventListener('blur', finish);
+		canvas.addEventListener('wheel', wheel, { passive: false });
+		canvas.addEventListener('pointerdown', start);
+		canvas.addEventListener('pointerup', end);
+		canvas.addEventListener('pointercancel', end);
+		canvas.addEventListener('lostpointercapture', end);
+		canvas.addEventListener('pointerleave', leave);
 		return () => {
 			window.removeEventListener('pointermove', move);
-			window.removeEventListener('blur', leave);
-			gl.domElement.removeEventListener('pointerleave', leave);
+			window.removeEventListener('blur', finish);
+			canvas.removeEventListener('wheel', wheel);
+			canvas.removeEventListener('pointerdown', start);
+			canvas.removeEventListener('pointerup', end);
+			canvas.removeEventListener('pointercancel', end);
+			canvas.removeEventListener('lostpointercapture', end);
+			canvas.removeEventListener('pointerleave', leave);
+			finish();
 		};
-	}, [cameraControl, gl, game]);
+	}, [baseZoom, camera, cameraControl, game, gl, layout.cloudTop, online, sessionActive, world]);
 	useFrame((_, delta) => {
 		if (game.paused || !sessionActive) return;
 		controls.setEnabled(controlsEnabled(game, online, Boolean(gl.domElement.dataset.weaponMenu)));
@@ -176,21 +265,20 @@ export function Gameplay({
 			online.advance(delta);
 		} else advanceGame(game, world, input, delta);
 		controls.setEnabled(controlsEnabled(game, online, Boolean(gl.domElement.dataset.weaponMenu)));
+		const zoom = camera instanceof OrthographicCamera ? camera.zoom : baseZoom;
 		const active = activeWorm(game);
 		const shot = game.projectiles[0];
 		if (cameraTurn.current !== game.match.turnIndex) {
 			cameraTurn.current = game.match.turnIndex;
 			aftermathId.current = null;
 			Object.assign(shotCamera, createShotCamera());
-			cameraControl.following = true;
-			cameraControl.panDirection = 0;
+			followActiveCamera(cameraControl);
 		}
 		if (
 			trackedShot.current !== (shot?.id ?? null) ||
 			(game.lastShotResult && game.lastShotResult.id !== shotCamera.resultId)
 		) {
-			cameraControl.following = true;
-			cameraControl.panDirection = 0;
+			followActiveCamera(cameraControl);
 		}
 		trackedShot.current = shot?.id ?? null;
 		let target = shotCameraTarget(
@@ -212,31 +300,33 @@ export function Gameplay({
 				target = affected.position;
 			}
 		}
-		camera.position.x = target
-			? clampCameraX(
-					followCamera(camera.position.x, target.x, Math.min(delta, WORM.maxAccumulatedTime)),
-					world.width,
-					size.width / zoom
-				)
-			: advanceCamera(
-					cameraControl,
-					camera.position.x,
-					active,
-					input,
-					delta,
-					world.width,
-					size.width / zoom
-				);
-		camera.position.y = followCamera(
-			camera.position.y,
-			target
-				? Math.max(
-						-world.height * 0.15,
-						Math.min(WEAPON.cameraMaxRise, target.y - (size.height / zoom) * 0.1)
+		camera.position.x =
+			target && !cameraControl.inspecting
+				? clampCameraX(
+						followCamera(camera.position.x, target.x, Math.min(delta, WORM.maxAccumulatedTime)),
+						world.width,
+						size.width / zoom
 					)
-				: layout.cameraY,
-			Math.min(delta, WORM.maxAccumulatedTime)
-		);
+				: advanceCamera(
+						cameraControl,
+						camera.position.x,
+						active,
+						input,
+						delta,
+						world.width,
+						size.width / zoom
+					);
+		if (!cameraControl.inspecting)
+			camera.position.y = followCamera(
+				camera.position.y,
+				target
+					? Math.max(
+							-world.height * 0.15,
+							Math.min(WEAPON.cameraMaxRise, target.y - (size.height / zoom) * 0.1)
+						)
+					: layout.cameraY,
+				Math.min(delta, WORM.maxAccumulatedTime)
+			);
 		presentation.interpolationAlpha = game.accumulator / WORM.fixedStep;
 		presentation.weapon = game.weapon;
 		presentation.healthFeedback = game.healthFeedback;
@@ -290,6 +380,7 @@ export function Gameplay({
 			statusRef.current.dataset.result = JSON.stringify(game.lastShotResult);
 			statusRef.current.dataset.cameraY = String(camera.position.y);
 			statusRef.current.dataset.cameraX = String(camera.position.x);
+			statusRef.current.dataset.cameraZoom = String(zoom);
 			statusRef.current.dataset.simTime = String(game.time);
 			statusRef.current.dataset.botPhase = botController(game).phase;
 			statusRef.current.dataset.active = game.match.activeWormId ?? '';
@@ -305,7 +396,7 @@ export function Gameplay({
 			<ReadySignal onReady={onReady} />
 			<WeaponVisuals game={game} presentation={presentation} waterLevel={world.waterLevel} />
 			<DrowningVisuals game={game} waterLevel={world.waterLevel} />
-			<MatchHud game={game} onExit={onExit} />
+			<MatchHud game={game} onExit={onExit} playerName={online?.playerName} />
 			<WeaponOverlay game={game} controls={controls} online={online} />
 			<PauseMenu
 				online={online}
@@ -316,7 +407,7 @@ export function Gameplay({
 				controls={controls}
 				onExit={onExit}
 			/>
-			<FuseNotice game={game} />
+			<WeaponNotice game={game} />
 			{game.worms.map((worm) => (
 				<WormVisual
 					key={worm.id}

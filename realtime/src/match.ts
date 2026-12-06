@@ -1,10 +1,13 @@
+import type { MatchClock } from '../../src/entities/Match/model/clock';
 import {
 	type Checkpoint,
 	type ClientMessage,
 	type InputCommit,
 	ONLINE,
 	type OnlineConfig,
+	type PartyRoster,
 	type Seat,
+	type SeatNumbers,
 	type ServerMessage,
 } from '../../src/shared/realtime/protocol';
 
@@ -12,11 +15,12 @@ export type Coordinator = {
 	config: OnlineConfig;
 	phase: 'preparing' | 'playing' | 'suspended' | 'recovering' | 'ended' | 'stopped';
 	ready: Seat[];
-	ticks: Record<Seat, number>;
-	clientSequences: Record<Seat, number>;
+	ticks: SeatNumbers;
+	clientSequences: SeatNumbers;
 	serverSequence: number;
 	lastScheduled: number;
 	turnIndex: number;
+	owner?: Seat;
 	checkpoints: Partial<Record<Seat, Checkpoint>>;
 	history: InputCommit[];
 	recoveryId: number;
@@ -32,19 +36,32 @@ export type Coordinator = {
 	directReady?: Partial<Record<Seat, boolean>>;
 	flushReady?: Partial<Record<Seat, number>>;
 };
-export function prepareMatch(roster: number): Coordinator {
+function seatNumbers(party: PartyRoster | undefined, tick: number): SeatNumbers {
+	const numbers: SeatNumbers = { HOST: tick, GUEST: tick };
+	for (const seat of party?.seats ?? []) numbers[seat] = tick;
+	return numbers;
+}
+function matchSeats(match: Coordinator): Seat[] {
+	return match.config.party?.seats ?? ['HOST', 'GUEST'];
+}
+function latestTick(match: Coordinator) {
+	return Math.max(...matchSeats(match).map((seat) => match.ticks[seat] ?? 0));
+}
+export function prepareMatch(roster: number, party?: PartyRoster, clock?: MatchClock): Coordinator {
 	return {
 		config: {
 			matchId: crypto.randomUUID(),
 			seed: crypto.getRandomValues(new Uint32Array(1))[0],
 			roster,
 			worldWidth: ONLINE.worldWidth,
+			...(party ? { party } : {}),
+			...(clock ? { clock } : {}),
 			worldHeight: ONLINE.worldHeight,
 		},
 		phase: 'preparing',
 		ready: [],
-		ticks: { HOST: 0, GUEST: 0 },
-		clientSequences: { HOST: 0, GUEST: 0 },
+		ticks: seatNumbers(party, 0),
+		clientSequences: seatNumbers(party, 0),
 		serverSequence: 0,
 		lastScheduled: 0,
 		turnIndex: 0,
@@ -100,8 +117,7 @@ export function beginRecovery(
 	if (!retry)
 		match.targetTick = Math.max(
 			match.verifiedTick,
-			match.ticks.HOST,
-			match.ticks.GUEST,
+			latestTick(match),
 			...Object.values(match.checkpoints).map((c) => c.logicalTick)
 		);
 	if (match.targetTick > ONLINE.maxMatchTicks) return stopMatch(match, 'RECOVERY_FAILED');
@@ -141,6 +157,8 @@ export function recoveryTimeout(match: Coordinator, now = Date.now()): ServerMes
 /** Coordination only: this module never imports or advances the gameplay engine. */
 export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): ServerMessage[] {
 	if (!('matchId' in m) || m.matchId !== match.config.matchId) throw new Error('INVALID_MATCH');
+	if (match.config.party && !match.config.party.seats.includes(seat))
+		throw new Error('INPUT_FORBIDDEN');
 	if (m.type === 'INPUT_MIRROR') {
 		const c = m.commit;
 		const ack = {
@@ -165,7 +183,7 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 			c.turnIndex !== match.turnIndex ||
 			c.seat !== (match.turnIndex % 2 === 0 ? 'HOST' : 'GUEST') ||
 			c.effectiveTick < match.lastScheduled ||
-			c.effectiveTick > Math.max(match.ticks.HOST, match.ticks.GUEST) + 180
+			c.effectiveTick > latestTick(match) + 180
 		)
 			throw new Error('INPUT_FORBIDDEN');
 		if (match.history.length >= ONLINE.maxHistoryEvents)
@@ -198,22 +216,32 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 		)
 			return [];
 		match.recoveryReady[seat] = m;
-		const a = match.recoveryReady.HOST,
-			b = match.recoveryReady.GUEST;
-		if (!a || !b) return [];
+		const responses = matchSeats(match).map((player) => match.recoveryReady[player]);
+		const a = responses[0];
+		if (!a || responses.some((response) => !response)) return [];
 		if (
-			a.hash !== b.hash ||
-			a.turnIndex !== b.turnIndex ||
-			a.ended !== b.ended ||
+			responses.some(
+				(other) =>
+					!other ||
+					a.hash !== other.hash ||
+					a.turnIndex !== other.turnIndex ||
+					a.ended !== other.ended ||
+					a.owner !== other.owner
+			) ||
+			(match.config.party &&
+				!a.ended &&
+				(!a.owner || !match.config.party.seats.includes(a.owner))) ||
 			a.turnIndex < match.turnIndex ||
 			a.turnIndex > match.turnIndex + 1
 		)
 			return beginRecovery(match, true);
 		match.turnIndex = a.turnIndex;
-		match.direct = !!a.direct && !!b.direct;
-		match.authorSequencing = a.direct !== undefined && b.direct !== undefined;
+		match.direct = !match.config.party && responses.every((response) => !!response?.direct);
+		match.authorSequencing =
+			!match.config.party && responses.every((response) => response?.direct !== undefined);
 		match.verifiedTick = match.targetTick;
-		match.ticks = { HOST: match.targetTick, GUEST: match.targetTick };
+		match.ticks = seatNumbers(match.config.party, match.targetTick);
+		match.owner = a.owner;
 		match.phase = a.ended ? 'ended' : 'playing';
 		delete match.deadline;
 		match.recoveryReady = {};
@@ -236,10 +264,11 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 		match.sequencedReady ??= {};
 		match.sequencedReady[seat] = m.direct !== undefined;
 		if (!match.ready.includes(seat)) match.ready.push(seat);
-		if (match.ready.length === 2) {
+		if (match.ready.length === matchSeats(match).length) {
 			match.phase = 'playing';
-			match.direct = !!match.directReady.HOST && !!match.directReady.GUEST;
-			match.authorSequencing = !!match.sequencedReady.HOST && !!match.sequencedReady.GUEST;
+			match.direct = !match.config.party && !!match.directReady.HOST && !!match.directReady.GUEST;
+			match.authorSequencing =
+				!match.config.party && !!match.sequencedReady.HOST && !!match.sequencedReady.GUEST;
 			return [
 				{
 					type: 'MATCH_GO',
@@ -255,8 +284,8 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 	if (m.type === 'PROGRESS') {
 		if (
 			m.logicalTick > ONLINE.maxMatchTicks ||
-			m.logicalTick < match.ticks[seat] ||
-			m.logicalTick > match.ticks[seat] + 120
+			m.logicalTick < (match.ticks[seat] ?? 0) ||
+			m.logicalTick > (match.ticks[seat] ?? 0) + 120
 		)
 			throw new Error('INVALID_PROGRESS');
 		match.ticks[seat] = m.logicalTick;
@@ -266,6 +295,9 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 				matchId: m.matchId,
 				hostTick: match.ticks.HOST,
 				guestTick: match.ticks.GUEST,
+				...(match.config.party
+					? { minTick: Math.min(...matchSeats(match).map((player) => match.ticks[player] ?? 0)) }
+					: {}),
 			},
 		];
 	}
@@ -274,8 +306,8 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 			!match.authorSequencing ||
 			match.direct ||
 			m.tick > ONLINE.maxMatchTicks ||
-			m.tick < match.ticks[seat] ||
-			m.tick > match.ticks[seat] + 120 ||
+			m.tick < (match.ticks[seat] ?? 0) ||
+			m.tick > (match.ticks[seat] ?? 0) + 120 ||
 			m.sequence > match.serverSequence
 		)
 			throw new Error('INVALID_PROGRESS');
@@ -284,20 +316,19 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 	}
 	if (m.type === 'INPUT_PROPOSE') {
 		if (
-			m.clientSequence !== match.clientSequences[seat] + 1 ||
+			m.clientSequence !== (match.clientSequences[seat] ?? 0) + 1 ||
 			m.turnIndex !== match.turnIndex ||
-			seat !== (m.turnIndex % 2 === 0 ? 'HOST' : 'GUEST') ||
-			m.clientTick < match.ticks[seat] ||
-			m.clientTick > match.ticks[seat] + 120
+			seat !== (match.config.party ? match.owner : m.turnIndex % 2 === 0 ? 'HOST' : 'GUEST') ||
+			m.clientTick < (match.ticks[seat] ?? 0) ||
+			m.clientTick > (match.ticks[seat] ?? 0) + 120
 		)
 			throw new Error('INPUT_FORBIDDEN');
 		const effectiveTick = Math.max(
-			Math.max(m.clientTick, match.ticks.HOST, match.ticks.GUEST) +
-				(m.delayTicks ?? ONLINE.inputDelay),
+			Math.max(m.clientTick, latestTick(match)) +
+				(match.config.party ? ONLINE.maxLead + 6 : (m.delayTicks ?? ONLINE.inputDelay)),
 			match.lastScheduled
 		);
-		if (effectiveTick > Math.max(match.ticks.HOST, match.ticks.GUEST) + 180)
-			throw new Error('INPUT_RATE_LIMIT');
+		if (effectiveTick > latestTick(match) + 180) throw new Error('INPUT_RATE_LIMIT');
 		if (match.history.length >= ONLINE.maxHistoryEvents || effectiveTick > ONLINE.maxMatchTicks)
 			return stopMatch(match, 'INPUT_RATE_LIMIT');
 		match.clientSequences[seat] = m.clientSequence;
@@ -330,20 +361,29 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 			throw new Error('INVALID_CHECKPOINT');
 		if (match.checkpoints[seat]) throw new Error('DUPLICATE_CHECKPOINT');
 		match.checkpoints[seat] = m;
-		const a = match.checkpoints.HOST,
-			b = match.checkpoints.GUEST;
-		if (!a || !b) return [];
+		const checkpoints = matchSeats(match).map((player) => match.checkpoints[player]);
+		const a = checkpoints[0];
+		if (!a || checkpoints.some((checkpoint) => !checkpoint)) return [];
 		if (
-			a.checkpointId !== b.checkpointId ||
-			a.logicalTick !== b.logicalTick ||
-			a.turnIndex !== b.turnIndex ||
-			a.hash !== b.hash
+			checkpoints.some(
+				(other) =>
+					!other ||
+					a.checkpointId !== other.checkpointId ||
+					a.logicalTick !== other.logicalTick ||
+					a.turnIndex !== other.turnIndex ||
+					a.hash !== other.hash ||
+					a.owner !== other.owner
+			) ||
+			(match.config.party &&
+				a.checkpointId !== 'end' &&
+				(!a.owner || !match.config.party.seats.includes(a.owner)))
 		) {
 			return beginRecovery(match);
 		}
 		match.checkpoints = {};
 		match.turnIndex = a.turnIndex;
 		match.verifiedTick = a.logicalTick;
+		match.owner = a.owner;
 		if (a.checkpointId === 'end') match.phase = 'ended';
 		return [{ ...a, type: 'CHECKPOINT_OK' }];
 	}

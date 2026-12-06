@@ -6,9 +6,43 @@ import type { Worm } from '../../../entities/Worm/model/worm';
 import { followCamera, type Game, type GameInput, type ShotResult } from './simulation';
 
 export function createCameraControl() {
-	return { following: true, panDirection: 0, activeId: null as string | null };
+	return {
+		following: true,
+		panDirection: 0,
+		activeId: null as string | null,
+		inspecting: false,
+		dragging: false,
+		zoomScale: 1,
+	};
 }
 export type CameraControl = ReturnType<typeof createCameraControl>;
+
+export const MIN_CAMERA_ZOOM = 0.55;
+const MAX_CAMERA_ZOOM = 3;
+
+export function wheelCameraZoom(current: number, deltaPixels: number) {
+	return Math.max(
+		MIN_CAMERA_ZOOM,
+		Math.min(MAX_CAMERA_ZOOM, current * Math.exp(-deltaPixels * 0.0015))
+	);
+}
+
+export function zoomCameraAt(
+	position: { x: number; y: number },
+	offset: { x: number; y: number },
+	previousZoom: number,
+	nextZoom: number
+) {
+	const shift = 1 / previousZoom - 1 / nextZoom;
+	return { x: position.x + offset.x * shift, y: position.y + offset.y * shift };
+}
+
+export function followActiveCamera(control: CameraControl) {
+	if (control.dragging) return;
+	control.inspecting = false;
+	control.following = true;
+	control.panDirection = 0;
+}
 
 export function panCamera(control: CameraControl, direction: number) {
 	control.panDirection = direction;
@@ -32,8 +66,7 @@ export function advanceCamera(
 			['moveLeft', 'moveRight', 'forwardJump', 'highJump'].includes(command)
 		);
 	if (nextActiveId !== control.activeId || moving) {
-		control.following = true;
-		control.panDirection = 0;
+		followActiveCamera(control);
 	}
 	control.activeId = nextActiveId;
 	const dt = Math.min(delta, WORM.maxAccumulatedTime);

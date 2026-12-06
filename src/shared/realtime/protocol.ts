@@ -1,5 +1,31 @@
-export type Seat = 'HOST' | 'GUEST';
+import { MATCH_CLOCK_LIMITS, type MatchClock } from '../../entities/Match/model/clock';
+import type { PartyFormat } from '../../entities/Match/model/match';
+import { PLAYER_NAME_LIMIT } from '../../entities/Worm/model/names';
+
+export const SEATS = [
+	'HOST',
+	'GUEST',
+	'PLAYER3',
+	'PLAYER4',
+	'PLAYER5',
+	'PLAYER6',
+	'PLAYER7',
+	'PLAYER8',
+	'PLAYER9',
+	'PLAYER10',
+] as const;
+export type Seat = (typeof SEATS)[number];
+export const isSeat = (value: unknown): value is Seat => SEATS.some((seat) => seat === value);
+export const isPartyFormat = (value: unknown): value is PartyFormat =>
+	value === 'teams' || value === 'freeForAll';
+export type SeatNumbers = Record<'HOST' | 'GUEST', number> & Partial<Record<Seat, number>>;
+export type PartyRoster = { format: PartyFormat; seats: Seat[]; names?: string[] };
+export type PartyNames = Partial<Record<Seat, string>>;
+export const validPlayerName = (value: unknown): value is string =>
+	typeof value === 'string' && value.length <= PLAYER_NAME_LIMIT;
 export type RoomState = {
+	clock?: MatchClock;
+	party?: { format: PartyFormat; connected: number; names?: PartyNames };
 	roster?: number;
 	matchStarted?: boolean;
 	roomId: string;
@@ -110,7 +136,7 @@ export const ONLINE = {
 	recoveryTimeoutMs: 45000,
 	maxRecoveryAttempts: 2,
 	maxRecoveries: 8,
-	maxMatchTicks: 40000,
+	maxMatchTicks: (MATCH_CLOCK_LIMITS.matchMinutes.max + 1) * 60 * 60,
 	maxHistoryEvents: 4096,
 	recoveryChunkEvents: 48,
 	replayChunkTicks: 120,
@@ -154,6 +180,8 @@ export type InputChange = {
 	commands: OnlineCommand[];
 };
 export type OnlineConfig = {
+	clock?: MatchClock;
+	party?: PartyRoster;
 	matchId: string;
 	seed: number;
 	roster: number;
@@ -175,6 +203,7 @@ export type Checkpoint = {
 	logicalTick: number;
 	turnIndex: number;
 	hash: string;
+	owner?: Seat;
 };
 export type PeerProgress = {
 	type: 'PEER_PROGRESS';
@@ -221,7 +250,7 @@ export function validCommit(value: unknown): value is InputCommit {
 		validTick(c.effectiveTick) &&
 		c.effectiveTick <= ONLINE.maxMatchTicks &&
 		validTick(c.turnIndex) &&
-		(c.seat === 'HOST' || c.seat === 'GUEST') &&
+		isSeat(c.seat) &&
 		validChange(c.change)
 	);
 }
@@ -237,7 +266,7 @@ export type MatchServerMessage =
 			recoveryId: number;
 			targetTick: number;
 			serverSequence: number;
-			clientSequences: Record<Seat, number>;
+			clientSequences: SeatNumbers;
 			eventCount: number;
 	  }
 	| {
@@ -258,7 +287,7 @@ export type MatchServerMessage =
 	  }
 	| { type: 'MATCH_GO'; matchId: string; direct?: boolean }
 	| InputCommit
-	| { type: 'PROGRESS'; matchId: string; hostTick: number; guestTick: number }
+	| { type: 'PROGRESS'; matchId: string; hostTick: number; guestTick: number; minTick?: number }
 	| ({ type: 'CHECKPOINT_OK' } & Checkpoint)
 	| { type: 'MATCH_STOP'; matchId: string; code: string };
 export type ClientMessage =
@@ -267,9 +296,11 @@ export type ClientMessage =
 	| { type: 'INPUT_MIRROR'; matchId: string; commit: InputCommit }
 	| { type: 'FLUSH_READY'; matchId: string; serverSequence: number }
 	| { type: 'START' | 'LEAVE' }
+	| { type: 'SET_PLAYER_NAME'; name: string }
 	| { type: 'PING'; id: number }
 	| {
 			type: 'RECOVERY_READY';
+			owner?: Seat;
 			matchId: string;
 			recoveryId: number;
 			targetTick: number;
@@ -328,6 +359,8 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 		if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
 		if (m.type === 'PING_PEER') return parsePeerMessage(raw);
 		if (m.type === 'PING') return exact(m, ['type', 'id']) && validTick(m.id) ? m : null;
+		if (m.type === 'SET_PLAYER_NAME')
+			return exact(m, ['type', 'name']) && validPlayerName(m.name) ? m : null;
 		if (m.type === 'START' || m.type === 'LEAVE') return exact(m, ['type']) ? m : null;
 		if (typeof m.matchId !== 'string' || !/^[a-f0-9-]{36}$/.test(m.matchId)) return null;
 		switch (m.type) {
@@ -353,6 +386,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 						'hash',
 						'turnIndex',
 						'ended',
+						...(m.owner === undefined ? [] : ['owner']),
 						...(m.direct === undefined ? [] : ['direct']),
 					]) &&
 					validTick(m.recoveryId) &&
@@ -360,6 +394,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 					m.targetTick <= ONLINE.maxMatchTicks &&
 					validTick(m.turnIndex) &&
 					typeof m.ended === 'boolean' &&
+					(m.owner === undefined || isSeat(m.owner)) &&
 					typeof m.hash === 'string' &&
 					/^[a-f0-9]{8}$/.test(m.hash)
 					? m
@@ -391,7 +426,16 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 					? m
 					: null;
 			case 'CHECKPOINT':
-				return exact(m, ['type', 'matchId', 'checkpointId', 'logicalTick', 'turnIndex', 'hash']) &&
+				return exact(m, [
+					'type',
+					'matchId',
+					'checkpointId',
+					'logicalTick',
+					'turnIndex',
+					'hash',
+					...(m.owner === undefined ? [] : ['owner']),
+				]) &&
+					(m.owner === undefined || isSeat(m.owner)) &&
 					validTick(m.logicalTick) &&
 					validTick(m.turnIndex) &&
 					typeof m.checkpointId === 'string' &&

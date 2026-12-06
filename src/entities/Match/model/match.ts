@@ -1,11 +1,21 @@
 import type { TeamCounts } from '../../Worm/model/spawn';
 import type { Team, Worm } from '../../Worm/model/worm';
+import { DEFAULT_MATCH_CLOCK, type MatchClock } from './clock';
 
 export type MatchMode =
 	| { type: 'hotseat' }
 	| { type: 'online' }
 	| { type: 'bot'; humanTeam: Team; botTeam: Team };
+export type PartyFormat = 'teams' | 'freeForAll';
+export function partyCounts(players: number): TeamCounts {
+	if (!Number.isInteger(players) || players < 2 || players > 10)
+		throw new RangeError('A party must have 2–10 players');
+	return { RED: Math.ceil(players / 2), BLUE: Math.floor(players / 2) };
+}
 export type MatchConfig = TeamCounts & {
+	party?: PartyFormat;
+	clock?: MatchClock;
+	playerNames?: string[];
 	teamNames?: Partial<Record<Team, string>>;
 	mode?: MatchMode;
 };
@@ -21,10 +31,10 @@ export function validateMode(mode: MatchMode): MatchMode {
 	return { ...mode };
 }
 export type TurnState = 'TURN_START' | 'CONTROL' | 'FIRING' | 'SETTLING' | 'TURN_END' | 'MATCH_END';
-export type MatchResult = Team | 'DRAW' | null;
+export type MatchResult = Team | 'DRAW' | `${Team}-${number}` | null;
 export const MATCH = {
-	turnSeconds: 45,
-	gameSeconds: 600,
+	turnSeconds: DEFAULT_MATCH_CLOCK.turnSeconds,
+	gameSeconds: DEFAULT_MATCH_CLOCK.matchSeconds,
 	introSeconds: 3,
 	stabilitySeconds: 0.35,
 	velocityEpsilon: 0.01,
@@ -41,11 +51,17 @@ export function turnOrder(worms: Worm[]) {
 }
 export function createMatch(worms: Worm[], config: MatchConfig = { RED: 3, BLUE: 3 }) {
 	for (const team of ['RED', 'BLUE'] as const)
-		if (!Number.isInteger(config[team]) || config[team] < 1 || config[team] > 3)
-			throw new RangeError('Each team must request 1–3 worms');
+		if (
+			!Number.isInteger(config[team]) ||
+			config[team] < 1 ||
+			config[team] > (config.party ? 5 : 3)
+		)
+			throw new RangeError('Invalid team size for this match format');
 	const order = turnOrder(worms);
 	return {
 		config: {
+			...(config.party ? { party: config.party } : {}),
+			...(config.clock ? { clock: { ...config.clock } } : {}),
 			mode: validateMode(config.mode ?? { type: 'hotseat' }),
 			RED: config.RED,
 			BLUE: config.BLUE,
@@ -68,8 +84,8 @@ export function createMatch(worms: Worm[], config: MatchConfig = { RED: 3, BLUE:
 		turnIndex: 0,
 		activeWormId: (order[0] ?? null) as string | null,
 		turnState: 'TURN_START' as TurnState,
-		turnTimeRemaining: MATCH.turnSeconds as number,
-		matchTimeRemaining: MATCH.gameSeconds as number,
+		turnTimeRemaining: config.clock?.turnSeconds ?? MATCH.turnSeconds,
+		matchTimeRemaining: config.clock?.matchSeconds ?? MATCH.gameSeconds,
 		phaseTime: 0,
 		settleStableTime: 0,
 		result: null as MatchResult,
@@ -89,17 +105,34 @@ export function teamCurrentHp(worms: Worm[], team: Team) {
 export function teamMaxHp(match: MatchState, team: Team) {
 	return match.initialRoster[team].length * 100;
 }
-export function matchResult(worms: Worm[]): MatchResult {
+export function matchResult(worms: Worm[], party?: PartyFormat): MatchResult {
+	if (party === 'freeForAll') {
+		const alive = worms.filter((worm) => worm.alive);
+		return alive.length > 1 ? null : ((alive[0]?.id as MatchResult) ?? 'DRAW');
+	}
 	const red = livingTeamWorms(worms, 'RED').length,
 		blue = livingTeamWorms(worms, 'BLUE').length;
 	return red && blue ? null : red ? 'RED' : blue ? 'BLUE' : 'DRAW';
 }
-export function timeoutResult(worms: Worm[]): Exclude<MatchResult, null> {
+export function timeoutResult(worms: Worm[], party?: PartyFormat): Exclude<MatchResult, null> {
+	if (party === 'freeForAll') {
+		const living = worms.filter((worm) => worm.alive).sort((a, b) => b.hp - a.hp);
+		return living[0] && living[0].hp !== living[1]?.hp
+			? (living[0].id as Exclude<MatchResult, null>)
+			: 'DRAW';
+	}
 	const red = teamCurrentHp(worms, 'RED'),
 		blue = teamCurrentHp(worms, 'BLUE');
 	return red === blue ? 'DRAW' : red > blue ? 'RED' : 'BLUE';
 }
 export function nextLivingCursor(match: MatchState, worms: Worm[], start = match.turnCursor + 1) {
+	if (match.config.party === 'freeForAll') {
+		for (let offset = 0; offset < match.turnOrder.length; offset++) {
+			const index = (start + offset) % match.turnOrder.length;
+			if (worms.some((worm) => worm.id === match.turnOrder[index] && worm.alive)) return index;
+		}
+		return null;
+	}
 	const currentTeam = worms.find((w) => w.id === match.turnOrder[match.turnCursor])?.team;
 	const nextTeam = currentTeam === 'RED' ? 'BLUE' : 'RED';
 	// Older saves lack a team ledger. Recover the preceding slot from their original order.

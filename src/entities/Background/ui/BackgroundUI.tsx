@@ -14,7 +14,8 @@ const BackgroundUI = ({ size, uniform }: BackgroundUIProps) => {
 	useFrame(({ camera, viewport }) => {
 		if (!mesh.current) return;
 		mesh.current.position.set(camera.position.x, camera.position.y, -2);
-		mesh.current.scale.set(viewport.width + 2, viewport.height + 2, 1);
+		const { width, height } = viewport.getCurrentViewport(camera);
+		mesh.current.scale.set(width + 2, height + 2, 1);
 	});
 	return (
 		<mesh ref={mesh} frustumCulled={false}>
