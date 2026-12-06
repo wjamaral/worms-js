@@ -1,0 +1,79 @@
+.panel {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	user-select: none;
+}
+
+.direction,
+.actions {
+	position: absolute;
+	bottom: max(10px, env(safe-area-inset-bottom));
+	display: grid;
+	gap: 6px;
+}
+
+.direction {
+	left: max(8px, env(safe-area-inset-left));
+}
+
+.actions {
+	right: max(8px, env(safe-area-inset-right));
+	justify-items: end;
+}
+
+.aim,
+.move,
+.actionRow,
+.choices {
+	display: flex;
+	gap: 6px;
+}
+
+.choices {
+	padding: 0;
+	margin: 0;
+	border: 0;
+	flex-wrap: wrap;
+	justify-content: end;
+	max-width: min(90vw, 320px);
+}
+
+.panel button {
+	pointer-events: auto;
+	touch-action: none;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 4px 8px;
+	background: #22263f;
+	color: #fff;
+	border: 1px solid #9a9db5;
+	border-radius: 8px;
+	font:
+		700 14px / 1 Arial,
+		sans-serif;
+}
+
+.aim button,
+.move button {
+	font-size: 18px;
+}
+
+.panel button.fire {
+	background: #f9ca70;
+	color: #221b28;
+	min-width: 62px;
+	border-color: #ffe6ad;
+}
+
+.panel button[data-pressed],
+.panel button[aria-pressed="true"],
+.panel button[aria-expanded="true"] {
+	background: #6c4b23;
+	color: #fff;
+	border-color: #ffe6ad;
+}
+
+.panel button:disabled {
+	opacity: 0.45;
+}

@@ -114,8 +114,8 @@ export const HomePage = () => {
 			const seed = crypto.getRandomValues(new Uint32Array(1))[0];
 			const viewport = logicalViewport(window.innerWidth, window.innerHeight);
 			const world = createMatchWorld(
-				party ? Math.max(viewport.width, 576) : viewport.width,
-				party ? Math.max(viewport.height, 480) : viewport.height,
+				Math.max(viewport.width, 576),
+				Math.max(viewport.height, 480),
 				seed,
 				config
 			);

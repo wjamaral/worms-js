@@ -125,3 +125,10 @@
 		max-width: calc(70 * var(--ui-unit));
 	}
 }
+
+@media (any-pointer: coarse) {
+	.turn,
+	.teams {
+		bottom: calc(max(10px, env(safe-area-inset-bottom)) + 100px);
+	}
+}

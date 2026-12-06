@@ -20,11 +20,12 @@ export type CameraControl = ReturnType<typeof createCameraControl>;
 export const MIN_CAMERA_ZOOM = 0.55;
 const MAX_CAMERA_ZOOM = 3;
 
+export function scaleCameraZoom(current: number, ratio: number) {
+	return Math.max(MIN_CAMERA_ZOOM, Math.min(MAX_CAMERA_ZOOM, current * ratio));
+}
+
 export function wheelCameraZoom(current: number, deltaPixels: number) {
-	return Math.max(
-		MIN_CAMERA_ZOOM,
-		Math.min(MAX_CAMERA_ZOOM, current * Math.exp(-deltaPixels * 0.0015))
-	);
+	return scaleCameraZoom(current, Math.exp(-deltaPixels * 0.0015));
 }
 
 export function zoomCameraAt(

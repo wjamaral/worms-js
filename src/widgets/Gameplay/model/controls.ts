@@ -59,6 +59,16 @@ export class GameplayControls {
 		if (this.enabled && code === 'Space' && this.held.has(code)) this.commands.push('fire');
 		this.held.delete(code);
 	}
+	cancelPress(code: string) {
+		this.blocked.delete(code);
+		if (!this.held.delete(code)) return;
+		if (code === 'Space') {
+			this.commands = this.commands.filter(
+				(command) => command !== 'chargeStart' && command !== 'fire'
+			);
+			this.commands.push('cancelCharge');
+		}
+	}
 	clear() {
 		const cancel =
 			this.held.has('Space') || this.commands.some((c) => c === 'chargeStart' || c === 'fire');

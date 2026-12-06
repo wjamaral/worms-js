@@ -30,6 +30,18 @@ describe('local pause', () => {
 		}
 	);
 });
+it('cancels a held shot when the touch gesture is interrupted', () => {
+	const controls = new GameplayControls();
+	controls.press('Space');
+	expect(controls.consume().commands).toEqual(['chargeStart']);
+	controls.cancelPress('Space');
+	controls.release('Space');
+	expect(controls.consume().commands).toEqual(['cancelCharge']);
+	controls.press('Space');
+	controls.release('Space');
+	expect(controls.consume().commands).toEqual(['chargeStart', 'fire']);
+});
+
 it('Q switches weapons once per press and cancels an active charge', () => {
 	const world = createWorld(900, 600, 42);
 	const game = createControlledGame(world);

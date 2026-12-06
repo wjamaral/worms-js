@@ -92,3 +92,26 @@
 		transition: none;
 	}
 }
+
+.touchPause {
+	display: none;
+}
+
+@media (any-pointer: coarse) {
+	.touchPause {
+		position: absolute;
+		top: max(8px, env(safe-area-inset-top));
+		right: max(8px, env(safe-area-inset-right));
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		pointer-events: auto;
+		touch-action: manipulation;
+		color: #fff;
+		background: #22263f;
+		border: 1px solid #9a9db5;
+		border-radius: 8px;
+		font-weight: 700;
+	}
+}

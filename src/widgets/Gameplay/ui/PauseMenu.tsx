@@ -72,6 +72,19 @@ export function PauseMenu({
 		showConfirmation(false);
 		if (document.pointerLockElement === gl.domElement) document.exitPointerLock();
 	}, [game, controls, gl, showConfirmation, online]);
+	const openMenu = useCallback(() => {
+		if (game.match.turnState === 'MATCH_END') return;
+		if (online) online.menuOpen = true;
+		else game.paused = true;
+		controls.clear();
+		if (online) online.neutralize();
+		else cancelGameInput(game);
+		position.current = { x: 170, y: 60 };
+		setCursor({ ...position.current });
+		setOpen(true);
+		setSaveStatus('idle');
+		showConfirmation(false);
+	}, [game, online, controls, showConfirmation]);
 	useEffect(() => {
 		if (!active) return;
 		const canvas = gl.domElement;
@@ -87,16 +100,7 @@ export function PauseMenu({
 				} else close();
 				return;
 			}
-			if (online) online.menuOpen = true;
-			else game.paused = true;
-			controls.clear();
-			if (online) online.neutralize();
-			else cancelGameInput(game);
-			position.current = { x: 170, y: 60 };
-			setCursor({ ...position.current });
-			setOpen(true);
-			setSaveStatus('idle');
-			showConfirmation(false);
+			openMenu();
 			canvas.requestPointerLock()?.catch(() => {});
 		};
 		const move = (e: MouseEvent) => {
@@ -152,7 +156,7 @@ export function PauseMenu({
 			window.removeEventListener('mousemove', move);
 			window.removeEventListener('click', click, true);
 		};
-	}, [game, controls, gl, close, showConfirmation, active, online]);
+	}, [game, gl, close, openMenu, showConfirmation, active, online]);
 	useEffect(
 		() => () => {
 			if (online) online.menuOpen = false;
@@ -178,6 +182,16 @@ export function PauseMenu({
 			zIndexRange={[40, 40]}
 			style={{ pointerEvents: 'none' }}
 		>
+			{!open && active && (
+				<button
+					type='button'
+					aria-label={t('pause')}
+					className={styles.touchPause}
+					onClick={openMenu}
+				>
+					Ⅱ
+				</button>
+			)}
 			{open && active && (
 				<div className={styles.overlay} data-pause-menu='true'>
 					<div

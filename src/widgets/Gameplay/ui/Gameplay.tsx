@@ -19,6 +19,7 @@ import {
 	createShotCamera,
 	followActiveCamera,
 	panCamera,
+	scaleCameraZoom,
 	shotCameraTarget,
 	wheelCameraZoom,
 	zoomCameraAt,
@@ -38,6 +39,7 @@ import { canControlWorm, canPrepareTurn } from '../model/turns';
 import { DrowningVisuals } from './DrowningVisuals';
 import { MatchHud } from './MatchHud';
 import { PauseMenu } from './PauseMenu';
+import { TouchControls } from './TouchControls';
 import { WeaponNotice } from './WeaponNotice';
 import { WeaponOverlay } from './WeaponOverlay';
 import { WeaponVisuals } from './WeaponVisuals';
@@ -112,6 +114,7 @@ export function Gameplay({
 				event.altKey ||
 				(event.target instanceof HTMLElement &&
 					(event.target.isContentEditable ||
+						event.target.closest('[data-touch-controls]') ||
 						['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)))
 			)
 				return;
@@ -147,6 +150,9 @@ export function Gameplay({
 		const canvas = gl.domElement;
 		let drag: { id: number; x: number; y: number } | undefined;
 		const cursor = canvas.style.cursor;
+		const originalTouchAction = canvas.style.touchAction;
+		const fingers = new Map<number, { x: number; y: number }>();
+		canvas.style.touchAction = 'none';
 		const blocked = () => game.paused || online?.menuOpen || canvas.dataset.weaponMenu;
 		const inspect = () => {
 			cameraControl.inspecting = true;
@@ -157,21 +163,14 @@ export function Gameplay({
 			camera.position.x = clampCameraX(x, world.width, (camera.right - camera.left) / camera.zoom);
 			camera.position.y = Math.max(world.terrain.bottom, Math.min(layout.cloudTop, y));
 		};
-		const wheel = (event: WheelEvent) => {
-			if (blocked() || event.ctrlKey || event.metaKey) return;
-			const bounds = canvas.getBoundingClientRect();
-			if (!bounds.width || !bounds.height) return;
-			event.preventDefault();
-			const pixels =
-				event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1);
-			const scale = wheelCameraZoom(cameraControl.zoomScale, pixels);
+		const zoomAt = (scale: number, x: number, y: number, bounds: DOMRect) => {
 			if (scale === cameraControl.zoomScale) return;
 			const zoom = baseZoom * scale;
 			const next = zoomCameraAt(
 				camera.position,
 				{
-					x: ((event.clientX - bounds.left) / bounds.width - 0.5) * (camera.right - camera.left),
-					y: (0.5 - (event.clientY - bounds.top) / bounds.height) * (camera.top - camera.bottom),
+					x: ((x - bounds.left) / bounds.width - 0.5) * (camera.right - camera.left),
+					y: (0.5 - (y - bounds.top) / bounds.height) * (camera.top - camera.bottom),
 				},
 				camera.zoom,
 				zoom
@@ -182,7 +181,37 @@ export function Gameplay({
 			camera.updateProjectionMatrix();
 			position(next.x, next.y);
 		};
+		const wheel = (event: WheelEvent) => {
+			if (blocked() || event.ctrlKey || event.metaKey) return;
+			const bounds = canvas.getBoundingClientRect();
+			if (!bounds.width || !bounds.height) return;
+			event.preventDefault();
+			const pixels =
+				event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? bounds.height : 1);
+			zoomAt(
+				wheelCameraZoom(cameraControl.zoomScale, pixels),
+				event.clientX,
+				event.clientY,
+				bounds
+			);
+		};
+		const translate = (dx: number, dy: number, bounds: DOMRect) => {
+			position(
+				camera.position.x - (dx * (camera.right - camera.left)) / (bounds.width * camera.zoom),
+				camera.position.y + (dy * (camera.top - camera.bottom)) / (bounds.height * camera.zoom)
+			);
+		};
 		const start = (event: PointerEvent) => {
+			if (event.pointerType === 'touch') {
+				if (blocked() || fingers.size === 2) return;
+				fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+				canvas.setPointerCapture(event.pointerId);
+				if (fingers.size === 2) {
+					inspect();
+					cameraControl.dragging = true;
+				}
+				return;
+			}
 			if (blocked() || event.button !== 0 || event.pointerType !== 'mouse' || drag) return;
 			drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
 			canvas.setPointerCapture(event.pointerId);
@@ -190,16 +219,47 @@ export function Gameplay({
 		const finish = () => {
 			const id = drag?.id;
 			drag = undefined;
+			const touchIds = [...fingers.keys()];
+			fingers.clear();
+			for (const touchId of touchIds) {
+				if (canvas.hasPointerCapture(touchId)) canvas.releasePointerCapture(touchId);
+			}
 			cameraControl.dragging = false;
 			panCamera(cameraControl, 0);
 			canvas.style.cursor = cursor;
 			if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
 		};
 		const end = (event: PointerEvent) => {
-			if (event.pointerId === drag?.id) finish();
+			if (fingers.delete(event.pointerId)) cameraControl.dragging = fingers.size > 0;
+			else if (event.pointerId === drag?.id) finish();
 		};
 		const move = (event: PointerEvent) => {
 			const bounds = canvas.getBoundingClientRect();
+			if (event.pointerType === 'touch') {
+				const previous = fingers.get(event.pointerId);
+				if (!previous || blocked() || !bounds.width || !bounds.height) return;
+				const next = { x: event.clientX, y: event.clientY };
+				const dx = next.x - previous.x;
+				const dy = next.y - previous.y;
+				if (!cameraControl.dragging && Math.hypot(dx, dy) < 3) return;
+				fingers.set(event.pointerId, next);
+				inspect();
+				cameraControl.dragging = true;
+				const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
+				if (other) {
+					const before = Math.hypot(previous.x - other.x, previous.y - other.y);
+					const after = Math.hypot(next.x - other.x, next.y - other.y);
+					if (before > 1 && after > 1)
+						zoomAt(
+							scaleCameraZoom(cameraControl.zoomScale, after / before),
+							(previous.x + other.x) / 2,
+							(previous.y + other.y) / 2,
+							bounds
+						);
+					translate(dx / 2, dy / 2, bounds);
+				} else translate(dx, dy, bounds);
+				return;
+			}
 			if (drag?.id === event.pointerId) {
 				if (blocked() || !(event.buttons & 1)) {
 					finish();
@@ -212,10 +272,7 @@ export function Gameplay({
 				inspect();
 				cameraControl.dragging = true;
 				canvas.style.cursor = 'grabbing';
-				position(
-					camera.position.x - (dx * (camera.right - camera.left)) / (bounds.width * camera.zoom),
-					camera.position.y + (dy * (camera.top - camera.bottom)) / (bounds.height * camera.zoom)
-				);
+				translate(dx, dy, bounds);
 				drag.x = event.clientX;
 				drag.y = event.clientY;
 				return;
@@ -253,6 +310,7 @@ export function Gameplay({
 			canvas.removeEventListener('pointercancel', end);
 			canvas.removeEventListener('lostpointercapture', end);
 			canvas.removeEventListener('pointerleave', leave);
+			canvas.style.touchAction = originalTouchAction;
 			finish();
 		};
 	}, [baseZoom, camera, cameraControl, game, gl, layout.cloudTop, online, sessionActive, world]);
@@ -408,6 +466,7 @@ export function Gameplay({
 				onExit={onExit}
 			/>
 			<WeaponNotice game={game} />
+			{sessionActive && <TouchControls game={game} controls={controls} online={online} />}
 			{game.worms.map((worm) => (
 				<WormVisual
 					key={worm.id}
