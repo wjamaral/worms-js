@@ -4,6 +4,7 @@
 	"main": "src/index.ts",
 	"compatibility_date": "2026-10-07",
 	"workers_dev": true,
+	"vars": { "PLAY_ORIGIN": "https://wjamaral.github.io" },
 	"durable_objects": {
 		"bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }]
 	},

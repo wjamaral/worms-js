@@ -32,7 +32,7 @@ import {
 	suspendMatch,
 } from './match';
 
-type Env = { ROOMS: DurableObjectNamespace<GameRoom> };
+type Env = { ROOMS: DurableObjectNamespace<GameRoom>; PLAY_ORIGIN?: string };
 type Attachment = { seat: Seat; active: boolean };
 const json = (data: unknown, status = 200) => Response.json(data, { status });
 const error = (code: string, status: number) => json({ error: { code } }, status);
@@ -48,9 +48,9 @@ function randomRoomId() {
 	}
 	return id;
 }
-function allowedOrigin(origin: string | null) {
+function allowedOrigin(origin: string | null, playOrigin?: string) {
 	if (!origin) return true; // CLI clients still require a seat credential.
-	if (origin === 'https://ragna13377.github.io') return true;
+	if (origin === playOrigin || origin === 'https://ragna13377.github.io') return true;
 	try {
 		const url = new URL(origin);
 		return (
@@ -73,7 +73,7 @@ function roomClock(params: URLSearchParams) {
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const origin = request.headers.get('Origin');
-		if (!allowedOrigin(origin)) return error('ORIGIN_FORBIDDEN', 403);
+		if (!allowedOrigin(origin, env.PLAY_ORIGIN)) return error('ORIGIN_FORBIDDEN', 403);
 		const url = new URL(request.url);
 		let response: Response;
 		const roster = url.searchParams.get('roster') ?? '3';
