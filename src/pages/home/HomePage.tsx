@@ -1,6 +1,7 @@
 'use client';
 import type { MatchClock } from '@entities/Match/model/clock';
 import { type MatchConfig, type PartyFormat, partyCounts } from '@entities/Match/model/match';
+import type { TerrainMode } from '@entities/Terrain/model/terrainMode';
 import { WORLD_ZOOM } from '@entities/World/model/presentation';
 import { Canvas } from '@react-three/fiber';
 import { initializeLanguage, useI18n } from '@shared/i18n';
@@ -105,7 +106,8 @@ export const HomePage = () => {
 			party?: PartyFormat,
 			playerNames?: string[],
 			clock?: MatchClock,
-			seed = crypto.getRandomValues(new Uint32Array(1))[0]
+			seed = crypto.getRandomValues(new Uint32Array(1))[0],
+			terrainMode?: TerrainMode
 		) => {
 			const config: MatchConfig = {
 				clock,
@@ -118,7 +120,8 @@ export const HomePage = () => {
 				Math.max(viewport.width, 576),
 				Math.max(viewport.height, 480),
 				seed,
-				config
+				config,
+				terrainMode
 			);
 			const game = createGame(world, config);
 			await deleteSavedGame();

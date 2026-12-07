@@ -1,5 +1,6 @@
 import { isMatchClock, type MatchClock } from '../../entities/Match/model/clock';
 import type { PartyFormat } from '../../entities/Match/model/match';
+import { isTerrainMode, type TerrainMode } from '../../entities/Terrain/model/terrainMode';
 import { type PeerMessage, PeerTransport } from './peer';
 import {
 	type ClientMessage,
@@ -119,6 +120,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 					Number.isInteger(c.seed) &&
 					c.seed >= 0 &&
 					c.seed <= 0xffffffff &&
+					(c.terrainMode === undefined || isTerrainMode(c.terrainMode)) &&
 					[1, 2, 3].includes(c.roster) &&
 					(c.clock === undefined || isMatchClock(c.clock)) &&
 					(c.classicNames === undefined ||
@@ -360,7 +362,8 @@ export class LobbyClient {
 		roster = 3,
 		party?: PartyFormat,
 		clock?: MatchClock,
-		seed?: number
+		seed?: number,
+		terrainMode?: TerrainMode
 	) {
 		if (this.view.status === 'connecting') return;
 		this.disconnect();
@@ -376,6 +379,7 @@ export class LobbyClient {
 			const params = new URLSearchParams({ roster: String(roster) });
 			if (party) params.set('party', party);
 			if (seed !== undefined) params.set('seed', String(seed));
+			if (terrainMode && terrainMode !== 'pangea') params.set('terrainMode', terrainMode);
 			if (clock) {
 				params.set('matchSeconds', String(clock.matchSeconds));
 				params.set('turnSeconds', String(clock.turnSeconds));
@@ -398,8 +402,14 @@ export class LobbyClient {
 				});
 		}
 	}
-	createRoom(roster = 3, party?: PartyFormat, clock?: MatchClock, seed?: number) {
-		return this.enter(undefined, roster, party, clock, seed);
+	createRoom(
+		roster = 3,
+		party?: PartyFormat,
+		clock?: MatchClock,
+		seed?: number,
+		terrainMode?: TerrainMode
+	) {
+		return this.enter(undefined, roster, party, clock, seed, terrainMode);
 	}
 	joinRoom(roomId: string) {
 		return this.enter(roomId.trim().toUpperCase());

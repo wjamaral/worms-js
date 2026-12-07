@@ -1,5 +1,6 @@
 import { MATCH_CLOCK_LIMITS, type MatchClock } from '../../entities/Match/model/clock';
 import type { PartyFormat } from '../../entities/Match/model/match';
+import type { TerrainMode } from '../../entities/Terrain/model/terrainMode';
 import { PLAYER_NAME_LIMIT } from '../../entities/Worm/model/names';
 
 export const SEATS = [
@@ -199,6 +200,7 @@ export type OnlineConfig = {
 	party?: PartyRoster;
 	matchId: string;
 	seed: number;
+	terrainMode?: TerrainMode;
 	roster: number;
 	worldWidth: number;
 	worldHeight: number;

@@ -9,6 +9,11 @@ import {
 import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
 import type { PartyFormat } from '../../../entities/Match/model/match';
 import { parseTerrainSeed } from '../../../entities/Terrain/model/seed';
+import {
+	isTerrainMode,
+	TERRAIN_MODES,
+	type TerrainMode,
+} from '../../../entities/Terrain/model/terrainMode';
 import { PLAYER_NAME_LIMIT } from '../../../entities/Worm/model/names';
 import { useI18n } from '../../../shared/i18n';
 import type { TranslationKey } from '../../../shared/i18n/translations';
@@ -42,7 +47,8 @@ export function MainMenu({
 		party?: PartyFormat,
 		playerNames?: string[],
 		clock?: MatchClock,
-		seed?: number
+		seed?: number,
+		terrainMode?: TerrainMode
 	) => Promise<void>;
 	onLoad: (save: SavedGame) => void;
 	onlineClient: LobbyClient;
@@ -52,6 +58,7 @@ export function MainMenu({
 	const [inviteRoom, setInviteRoom] = useState<string>();
 	const [count, setCount] = useState(3);
 	const [seedInput, setSeedInput] = useState('');
+	const [terrainMode, setTerrainMode] = useState<TerrainMode>('pangea');
 	const seed = seedInput.trim() ? parseTerrainSeed(seedInput.trim()) : undefined;
 	const [matchMinutes, setMatchMinutes] = useState(String(DEFAULT_MATCH_CLOCK.matchSeconds / 60));
 	const [turnSeconds, setTurnSeconds] = useState(String(DEFAULT_MATCH_CLOCK.turnSeconds));
@@ -156,7 +163,8 @@ export function MainMenu({
 					? Array.from({ length: players }, (_, index) => playerNames[index] ?? '')
 					: undefined,
 				clock,
-				seed
+				seed,
+				terrainMode
 			);
 		} catch {
 			setError('startError');
@@ -297,6 +305,7 @@ export function MainMenu({
 								party={party}
 								clock={clock}
 								seed={seed ?? undefined}
+								terrainMode={terrainMode}
 								roomId={inviteRoom}
 								onLeave={() => navigate('home')}
 							/>
@@ -407,8 +416,19 @@ export function MainMenu({
 										<div className={styles.clockFields}>
 											<label className={`${styles.setupSelect} ${styles.terrainModeSelect}`}>
 												{t('terrainMode')}
-												<select name='terrainMode'>
-													<option value='pangea'>Pangea</option>
+												<select
+													name='terrainMode'
+													value={terrainMode}
+													onChange={(event) => {
+														const value = event.currentTarget.value;
+														if (isTerrainMode(value)) setTerrainMode(value);
+													}}
+												>
+													{TERRAIN_MODES.map((mode) => (
+														<option key={mode} value={mode}>
+																	{mode === 'pangea' ? 'Pangea' : t(mode)}
+														</option>
+													))}
 												</select>
 											</label>
 											<label className={`${styles.playerName} ${styles.seedField}`}>

@@ -42,7 +42,8 @@ export function createOnlineGame(config: OnlineConfig) {
 		config.worldWidth / WORLD_WIDTH_FACTOR,
 		config.worldHeight,
 		config.seed,
-		counts
+		counts,
+		config.terrainMode
 	);
 	return { world, game: createGame(world, counts), mode: 'lobby' as const, party: config.party };
 }

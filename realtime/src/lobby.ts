@@ -1,5 +1,6 @@
 import type { MatchClock } from '../../src/entities/Match/model/clock';
 import type { PartyFormat } from '../../src/entities/Match/model/match';
+import type { TerrainMode } from '../../src/entities/Terrain/model/terrainMode';
 import {
 	type PartyNames,
 	type RoomState,
@@ -19,6 +20,7 @@ export type Lobby = {
 	roster?: number;
 	clock?: MatchClock;
 	seed?: number;
+	terrainMode?: TerrainMode;
 	matchStarted?: boolean;
 };
 export function isExpired(lobby: Lobby, now = Date.now()) {

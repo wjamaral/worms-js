@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_MATCH_CLOCK, isMatchClock } from '../../src/entities/Match/model/clock';
 import { parseTerrainSeed } from '../../src/entities/Terrain/model/seed';
+import { isTerrainMode } from '../../src/entities/Terrain/model/terrainMode';
 import { normalizePlayerName } from '../../src/entities/Worm/model/names';
 import {
 	isPartyFormat,
@@ -96,12 +97,16 @@ export default {
 			if (clock === null) return error('INVALID_CLOCK', 400);
 			const seed = roomSeed(url.searchParams);
 			if (seed === null) return error('INVALID_SEED', 400);
+			const terrainMode = url.searchParams.get('terrainMode');
+			if (terrainMode !== null && !isTerrainMode(terrainMode))
+				return error('INVALID_TERRAIN_MODE', 400);
 			response = error('ROOM_ID_COLLISION', 503);
 			for (let attempt = 0; attempt < 5; attempt++) {
 				const roomId = randomRoomId();
 				const createUrl = new URL(`https://room/${roomId}/create`);
 				createUrl.searchParams.set('roster', roster);
 				if (seed !== undefined) createUrl.searchParams.set('seed', String(seed));
+				if (terrainMode) createUrl.searchParams.set('terrainMode', terrainMode);
 				if (party) createUrl.searchParams.set('party', party);
 				if (clock) {
 					createUrl.searchParams.set('matchSeconds', String(clock.matchSeconds));
@@ -227,6 +232,9 @@ export class GameRoom extends DurableObject<Env> {
 				if (clock === null) return error('INVALID_CLOCK', 400);
 				const seed = roomSeed(url.searchParams);
 				if (seed === null) return error('INVALID_SEED', 400);
+				const terrainMode = url.searchParams.get('terrainMode');
+				if (terrainMode !== null && !isTerrainMode(terrainMode))
+					return error('INVALID_TERRAIN_MODE', 400);
 				lobby = {
 					roomId,
 					hostToken: randomToken(),
@@ -235,6 +243,7 @@ export class GameRoom extends DurableObject<Env> {
 					...(isPartyFormat(party) ? { party } : {}),
 					...(clock ? { clock } : {}),
 					...(seed === undefined ? {} : { seed }),
+					...(terrainMode ? { terrainMode } : {}),
 				};
 				await this.ctx.storage.put('lobby', lobby);
 				await this.ctx.storage.setAlarm(lobby.expiresAt);
@@ -401,7 +410,13 @@ export class GameRoom extends DurableObject<Env> {
 								: {}),
 						}
 					: undefined;
-				const match = prepareMatch(lobby.roster ?? 3, party, lobby.clock, lobby.seed);
+				const match = prepareMatch(
+					lobby.roster ?? 3,
+					party,
+					lobby.clock,
+					lobby.seed,
+					lobby.terrainMode
+				);
 				if (!party && lobby.names) {
 					match.config.classicNames = [lobby.names.HOST ?? '', lobby.names.GUEST ?? ''];
 				}

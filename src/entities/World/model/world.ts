@@ -1,4 +1,5 @@
 import { seededRandom, TerrainModel } from '../../Terrain/model/terrain';
+import type { TerrainMode } from '../../Terrain/model/terrainMode';
 
 export const CRATER_RADIUS = 38;
 export const WORLD_WIDTH_FACTOR = 2.25;
@@ -21,8 +22,13 @@ export function edgePanDirection(pointerX: number | null, viewportWidth: number)
 	return 0;
 }
 
-export function createWorld(viewportWidth: number, viewportHeight: number, seed: number) {
-	const terrain = new TerrainModel(viewportWidth * WORLD_WIDTH_FACTOR, viewportHeight, seed);
+export function createWorld(
+	viewportWidth: number,
+	viewportHeight: number,
+	seed: number,
+	mode?: TerrainMode
+) {
+	const terrain = new TerrainModel(viewportWidth * WORLD_WIDTH_FACTOR, viewportHeight, seed, mode);
 	return {
 		seed,
 		terrain,

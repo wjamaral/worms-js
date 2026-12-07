@@ -36,12 +36,18 @@ function paintPixel(
 		((tx - 12) / 7) ** 2 + ((ty - 14) / 5) ** 2 < 1 ||
 		((tx - 43) / 9) ** 2 + ((ty - 37) / 7) ** 2 < 1 ||
 		((tx - 19) / 6) ** 2 + ((ty - 52) / 4) ** 2 < 1;
-	const depth = terrain.initialSurface[x] - (y + 0.5);
+	let depth = terrain.initialSurface[x] - (y + 0.5);
+	let surfaceRow = Math.floor(terrain.initialSurface[x] + 0.5);
+	if (terrain.mode !== 'pangea') {
+		surfaceRow = y;
+		while (surfaceRow - y < 13 && terrain.wasSolid(x, surfaceRow)) surfaceRow++;
+		depth = surfaceRow - y - 0.5;
+	}
 	let r = (stone ? 124 : 99) + grain;
 	let g = (stone ? 86 : 61) + grain;
 	let b = (stone ? 53 : 36) + grain;
 	// Restored/custom masks may cover the original skyline. Never draw buried grass.
-	const skylineExposed = !terrain.cellAt(x, Math.floor(terrain.initialSurface[x] + 0.5));
+	const skylineExposed = !terrain.cellAt(x, surfaceRow);
 	if (depth >= 0 && depth < 12 && skylineExposed) {
 		const fringe = 4 + 2 * Math.sin(x * 0.8) + Math.sin(x * 0.27);
 		if (depth < fringe) {
@@ -63,7 +69,7 @@ function paintPixel(
 				cx < terrain.width &&
 				cy >= 0 &&
 				cy < terrain.height &&
-				cy + 0.5 <= terrain.initialSurface[cx] &&
+				terrain.wasSolid(cx, cy) &&
 				!terrain.cellAt(cx, cy)
 			);
 		});

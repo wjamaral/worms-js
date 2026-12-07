@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_MATCH_CLOCK, type MatchClock } from '../../../entities/Match/model/clock';
 import type { PartyFormat } from '../../../entities/Match/model/match';
+import type { TerrainMode } from '../../../entities/Terrain/model/terrainMode';
 import { PLAYER_NAME_LIMIT } from '../../../entities/Worm/model/names';
 import { useI18n } from '../../../shared/i18n';
 import { inviteUrl, type LobbyClient, type LobbyView } from '../../../shared/realtime/client';
@@ -17,6 +18,7 @@ export function OnlineLobby({
 	party,
 	clock,
 	seed,
+	terrainMode,
 }: {
 	roomId?: string;
 	onLeave: () => void;
@@ -25,6 +27,7 @@ export function OnlineLobby({
 	party?: PartyFormat;
 	clock: MatchClock;
 	seed?: number;
+	terrainMode: TerrainMode;
 }) {
 	const { t } = useI18n();
 	const [view, setView] = useState<LobbyView>(client.snapshot);
@@ -39,10 +42,10 @@ export function OnlineLobby({
 		const timer = setTimeout(() => {
 			if (client.snapshot.status !== 'idle') return;
 			if (roomId) void client.joinRoom(roomId);
-			else void client.createRoom(count, party, clock, seed);
+			else void client.createRoom(count, party, clock, seed, terrainMode);
 		}, 0);
 		return () => clearTimeout(timer);
-	}, [client, roomId, count, party, clock, seed]);
+	}, [client, roomId, count, party, clock, seed, terrainMode]);
 	const credential = view.credential;
 	const roomClock = view.room?.clock ?? DEFAULT_MATCH_CLOCK;
 	const players = view.room?.players;
@@ -160,7 +163,7 @@ export function OnlineLobby({
 							? client.reconnect()
 							: roomId
 								? void client.joinRoom(roomId)
-								: void client.createRoom(count, party, clock, seed)
+								: void client.createRoom(count, party, clock, seed, terrainMode)
 					}
 					busy={view.status === 'connecting'}
 					onExit={onLeave}

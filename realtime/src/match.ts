@@ -1,4 +1,5 @@
 import type { MatchClock } from '../../src/entities/Match/model/clock';
+import type { TerrainMode } from '../../src/entities/Terrain/model/terrainMode';
 import {
 	type Checkpoint,
 	type ClientMessage,
@@ -52,12 +53,14 @@ export function prepareMatch(
 	roster: number,
 	party?: PartyRoster,
 	clock?: MatchClock,
-	seed = crypto.getRandomValues(new Uint32Array(1))[0]
+	seed = crypto.getRandomValues(new Uint32Array(1))[0],
+	terrainMode?: TerrainMode
 ): Coordinator {
 	return {
 		config: {
 			matchId: crypto.randomUUID(),
 			seed,
+			...(terrainMode && terrainMode !== 'pangea' ? { terrainMode } : {}),
 			roster,
 			worldWidth: onlineWorldWidth(party?.seats.length),
 			...(party ? { party } : {}),

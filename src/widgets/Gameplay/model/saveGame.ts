@@ -2,6 +2,7 @@ import { isBotTurn } from '../../../entities/Bot/model/controller';
 import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
 import { validateMode } from '../../../entities/Match/model/match';
 import { TerrainModel } from '../../../entities/Terrain/model/terrain';
+import { isTerrainMode, type TerrainMode } from '../../../entities/Terrain/model/terrainMode';
 import type { GameWorld } from '../../../entities/World/model/world';
 import type { Game } from './simulation';
 
@@ -12,6 +13,7 @@ export type SavedGame = {
 	mode: Exclude<GameMode, 'lobby'>;
 	world: Omit<GameWorld, 'terrain'>;
 	terrain: Uint8Array;
+	terrainMode?: TerrainMode;
 	game: Game;
 };
 export function createSnapshot(game: Game, world: GameWorld, mode: GameMode): SavedGame {
@@ -24,6 +26,7 @@ export function createSnapshot(game: Game, world: GameWorld, mode: GameMode): Sa
 		mode,
 		world: { ...settings },
 		terrain: terrain.exportCells(),
+		...(terrain.mode !== 'pangea' ? { terrainMode: terrain.mode } : {}),
 		game: structuredClone(game),
 	};
 }
@@ -44,7 +47,11 @@ export function restoreSnapshot(snapshot: SavedGame): {
 		!Number.isInteger(height)
 	)
 		throw new Error('Invalid saved world');
-	if (!(snapshot.terrain instanceof Uint8Array) || snapshot.terrain.length !== width * height)
+	if (
+		!(snapshot.terrain instanceof Uint8Array) ||
+		snapshot.terrain.length !== width * height ||
+		(snapshot.terrainMode !== undefined && !isTerrainMode(snapshot.terrainMode))
+	)
 		throw new Error('Invalid saved terrain');
 	const game: Game & { fuseNotice?: { fuse: number; until: number } | null } = structuredClone(
 		snapshot.game
@@ -96,7 +103,7 @@ export function restoreSnapshot(snapshot: SavedGame): {
 		game.weapon.shooterId = null;
 		game.inputNeedsNeutral = true;
 	}
-	const terrain = new TerrainModel(width, height, seed);
+	const terrain = new TerrainModel(width, height, seed, snapshot.terrainMode);
 	terrain.restoreCells(snapshot.terrain);
 	game.paused = false;
 	return { game, world: { ...snapshot.world, terrain }, mode: snapshot.mode };
