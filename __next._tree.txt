@@ -1,3 +1,3 @@
 :HL["/worms-js/_next/static/css/b3031e14218df59a.css","style"]
-:HL["/worms-js/_next/static/css/f14a03633d2e1271.css","style"]
-0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"0IJtSopHSdLUmwl5qiywD"}
+:HL["/worms-js/_next/static/css/f84f80741c481dc1.css","style"]
+0:{"tree":{"name":"","param":null,"prefetchHints":4176,"slots":{"children":{"name":"__PAGE__","param":null,"prefetchHints":4256,"slots":null}}},"staleTime":300,"buildId":"nbc8FsipUPhHimmvmFkmv"}
