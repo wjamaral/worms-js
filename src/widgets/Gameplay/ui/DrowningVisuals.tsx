@@ -1,10 +1,11 @@
+import type { GameWorld } from '@entities/World/model/world';
 import { useFrame } from '@react-three/fiber';
 import { useRef } from 'react';
 import type { Group, Mesh, MeshBasicMaterial } from 'three';
 import type { Game } from '../model/simulation';
 import { createWormBubbles, updateWormBubbles, WORM_BUBBLE_LIMIT } from '../model/wormBubbles';
 
-export function DrowningVisuals({ game, waterLevel }: { game: Game; waterLevel: number }) {
+export function DrowningVisuals({ game, world }: { game: Game; world: GameWorld }) {
 	const ref = useRef<Group>(null),
 		bubbles = useRef(createWormBubbles());
 	useFrame(({ camera, viewport }) => {
@@ -12,7 +13,7 @@ export function DrowningVisuals({ game, waterLevel }: { game: Game; waterLevel: 
 			bubbles.current,
 			game.worms,
 			game.time,
-			waterLevel,
+			world.waterLevel,
 			camera.position.y - viewport.getCurrentViewport(camera).height / 2
 		);
 		if (!ref.current) return;

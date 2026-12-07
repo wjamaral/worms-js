@@ -451,8 +451,8 @@ export function Gameplay({
 		<Suspense fallback={null}>
 			{' '}
 			<ReadySignal onReady={onReady} />
-			<WeaponVisuals game={game} presentation={presentation} waterLevel={world.waterLevel} />
-			<DrowningVisuals game={game} waterLevel={world.waterLevel} />
+			<WeaponVisuals game={game} presentation={presentation} world={world} />
+			<DrowningVisuals game={game} world={world} />
 			<MatchHud
 				game={game}
 				world={world}
@@ -474,13 +474,7 @@ export function Gameplay({
 			<WeaponNotice game={game} />
 			{sessionActive && <TouchControls game={game} controls={controls} online={online} />}
 			{game.worms.map((worm) => (
-				<WormVisual
-					key={worm.id}
-					worm={worm}
-					presentation={presentation}
-					terrain={world.terrain}
-					waterLevel={world.waterLevel}
-				/>
+				<WormVisual key={worm.id} worm={worm} presentation={presentation} world={world} />
 			))}
 		</Suspense>
 	);

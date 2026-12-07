@@ -5,6 +5,7 @@ import {
 	powerDotProgress,
 } from '@entities/Weapon/model/presentation';
 import { aimDirection } from '@entities/Weapon/model/weapon';
+import type { GameWorld } from '@entities/World/model/world';
 import { WORM } from '@entities/Worm/model/config';
 import { Html } from '@react-three/drei';
 import { useFrame, useLoader } from '@react-three/fiber';
@@ -72,10 +73,10 @@ const markerFragment = fragmentShader
 export function WeaponVisuals({
 	game,
 	presentation,
-	waterLevel,
+	world,
 }: {
 	game: Game;
-	waterLevel: number;
+	world: GameWorld;
 	presentation: { interpolationAlpha: number };
 }) {
 	const { t } = useI18n();
@@ -153,7 +154,7 @@ export function WeaponVisuals({
 		const sample = p ? rocketTrailSample(p, presentation.interpolationAlpha, game.time) : null;
 		const visualTime = sample?.time ?? game.time;
 		updateRocketTrail(trail.current, sample?.shot, visualTime);
-		updateRocketBubbles(bubbles.current, sample?.shot, visualTime, waterLevel);
+		updateRocketBubbles(bubbles.current, sample?.shot, visualTime, world.waterLevel);
 		if (bubbleGroup.current)
 			for (const [i, child] of bubbleGroup.current.children.entries()) {
 				const mesh = child as Mesh;

@@ -5,7 +5,7 @@ import {
 	resolveExplosions,
 } from '../../../entities/Explosion/model/explosion';
 import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
-import { createMatch, type MatchConfig } from '../../../entities/Match/model/match';
+import { createMatch, MATCH, type MatchConfig } from '../../../entities/Match/model/match';
 import {
 	launchProjectile,
 	type Projectile,
@@ -20,6 +20,7 @@ import {
 	type WeaponCommand,
 	type WeaponType,
 } from '../../../entities/Weapon/model/weapon';
+import { FLOOD, floodWaterLevel } from '../../../entities/World/model/flood';
 import { type GameWorld, windForTurn } from '../../../entities/World/model/world';
 import { WORM } from '../../../entities/Worm/model/config';
 import {
@@ -145,10 +146,14 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 		game.accumulator + Math.max(0, Number.isFinite(elapsed) ? elapsed : 0)
 	);
 	let steps = 0;
+	const matchDuration = game.match.config.clock?.matchSeconds ?? MATCH.gameSeconds;
 	while (game.accumulator + 1e-10 >= WORM.fixedStep) {
 		const wasControl = canControlWorm(game);
 		const turnIndex = game.match.turnIndex;
 		advanceMatchClock(game, WORM.fixedStep);
+		const elapsedFraction = 1 - game.match.matchTimeRemaining / matchDuration;
+		if (elapsedFraction > FLOOD.startAfter)
+			world.waterLevel = Math.max(world.waterLevel, floodWaterLevel(world.height, elapsedFraction));
 		if (game.match.turnIndex !== turnIndex)
 			world.wind = windForTurn(world.seed, game.match.turnIndex);
 		const controllable = wasControl && canControlWorm(game);

@@ -1,5 +1,6 @@
 import { seededRandom, TerrainModel } from '../../Terrain/model/terrain';
 import type { TerrainMode } from '../../Terrain/model/terrainMode';
+import { floodWaterLevel } from './flood';
 
 export const CRATER_RADIUS = 38;
 export const WORLD_WIDTH_FACTOR = 2.25;
@@ -34,7 +35,7 @@ export function createWorld(
 		terrain,
 		width: terrain.width,
 		height: terrain.height,
-		waterLevel: -terrain.height * 0.25,
+		waterLevel: floodWaterLevel(terrain.height),
 		wind: windForTurn(seed, 0),
 	};
 }

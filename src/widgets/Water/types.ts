@@ -8,6 +8,7 @@ type BaseWaterProps = {
 	height: number;
 	position: TVector3;
 	color: Color;
+	getSurfaceLevel?: () => number;
 };
 
 export type WaterProps = BaseWaterProps & {

@@ -18,10 +18,12 @@ export function RearWaterFill({
 	wave,
 	bottom,
 	color,
+	getSurfaceLevel,
 }: {
 	wave: Omit<WaveProps, 'index'>;
 	bottom: number;
 	color: Color;
+	getSurfaceLevel?: () => number;
 }) {
 	const mesh = useRef<Mesh>(null),
 		material = useRef<ShaderMaterial>(null);
@@ -45,7 +47,7 @@ export function RearWaterFill({
 		if (!mesh.current || !material.current) return;
 		advanceWaveTime(material.current, delta);
 		const coverage = waterCoverage(
-			top,
+			top + (getSurfaceLevel ? getSurfaceLevel() - wave.baseYPos : 0),
 			bottom,
 			camera.position.y,
 			size.height / (camera instanceof OrthographicCamera ? camera.zoom : 1)

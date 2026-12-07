@@ -13,6 +13,7 @@ export const Water = memo(
 		height,
 		width,
 		color,
+		getSurfaceLevel,
 		waveCount = 1,
 		backgroundWaveCount = 0,
 		wind = 0,
@@ -74,6 +75,7 @@ export const Water = memo(
 				height={height}
 				position={position}
 				color={color ?? defaultWaterColor}
+				getSurfaceLevel={getSurfaceLevel}
 				waves={waves}
 				bubbles={bubbles}
 			/>

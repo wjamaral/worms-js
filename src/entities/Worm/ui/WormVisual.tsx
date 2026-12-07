@@ -7,9 +7,9 @@ import sheepUpPose from '@src/assets/props/Worms/wshpbaku.png';
 import grenadePose from '@src/assets/props/Worms/wthrgrnd.png';
 import { useEffect, useMemo, useRef } from 'react';
 import { type Group, type Mesh, NearestFilter, type ShaderMaterial, TextureLoader } from 'three';
-import type { TerrainModel } from '../../Terrain/model/terrain';
 import { equipmentProgress } from '../../Weapon/model/presentation';
 import type { WeaponState } from '../../Weapon/model/weapon';
+import type { GameWorld } from '../../World/model/world';
 import { flightFrame, grenadePoseFrame, spriteFrame } from '../model/animation';
 import { WORM } from '../model/config';
 import { drowningVisible, drowningY } from '../model/drowning';
@@ -59,14 +59,13 @@ export type WormPresentation = {
 export function WormVisual({
 	worm,
 	presentation,
-	terrain,
-	waterLevel,
+	world,
 }: {
 	worm: Worm;
 	presentation: WormPresentation;
-	terrain: TerrainModel;
-	waterLevel: number;
+	world: GameWorld;
 }) {
+	const { terrain } = world;
 	const group = useRef<Group>(null);
 	const sprite = useRef<Mesh>(null);
 	const graveMotion = useRef<ReturnType<typeof createGraveMotion> | null>(null);
@@ -130,7 +129,7 @@ export function WormVisual({
 				terrain,
 				x,
 				worm.collisionRadius,
-				waterLevel,
+				world.waterLevel,
 				delta,
 				graveDirty.current
 			);

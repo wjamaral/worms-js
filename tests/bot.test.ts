@@ -333,10 +333,10 @@ it('advances deterministic 1v1, 2v2 and 3v3 matches without deadlock', () => {
 		game.match = createMatch(game.worms, {
 			RED: count,
 			BLUE: count,
+			clock: { matchSeconds: 60, turnSeconds: 45 },
 			mode: { type: 'bot', botTeam: 'BLUE', humanTeam: 'RED' },
 		});
 		game.healthFeedback = new Map(game.worms.map((w) => [w.id, createHealthFeedback(w.hp)]));
-		game.match.matchTimeRemaining = 60;
 		let botShots = 0;
 		for (let i = 0; i < 9000 && game.match.turnState !== 'MATCH_END'; i++) {
 			const active = game.worms.find((w) => w.id === game.match.activeWormId);
