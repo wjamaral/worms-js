@@ -23,6 +23,7 @@ Original project from https://github.com/Ragna13377/worms-js
 ## Planned Features
 - More weapons
 - Complex terrain (new chunks of land, islands, etc)
+- Bot difficult selection
 - Sounds
 
 
