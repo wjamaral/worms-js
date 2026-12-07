@@ -6,7 +6,7 @@ This is an unofficial fan project, made with respect for Team17 and the original
 
 ## Play
 
-[Play Worms.js in your browser](https://ragna13377.github.io/worms-js/)
+[Play Worms.js in your browser](https://wjamaral.github.io/worms-js/)
 
 ## Release notes
 
