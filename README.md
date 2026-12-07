@@ -48,3 +48,25 @@ TypeScript, React, Next.js, Three.js, React Three Fiber, Drei, WebGL and GLSL, w
 - Worms and projectiles run in a deterministic simulation.
 - Online gameplay prefers direct WebRTC; Cloudflare handles lobby, signaling, recovery, fallback and state hash checkpoints.
 - Clients replay the committed input history to recover after reconnects or synchronization errors.
+
+
+
+## Project commands
+
+Run these commands from the repository root after installing dependencies with `npm ci`.
+
+| Task | Command |
+| --- | --- |
+| Start the local game at `http://localhost:3000` | `npm run dev` |
+| Run the test suite | `npm test` |
+| Generate Markdown release notes from the latest reachable `v*` tag to `HEAD` | `npm run --silent release:notes` |
+| Generate notes for an explicit range | `npm run --silent release:notes -- v0.2.0 HEAD` |
+| Commit staged changes, with the usual Git hooks | `npm run git:commit -- "Describe the change"` |
+| Merge a committed local branch into local `main` | `npm run git:merge-main -- codex/my-branch` |
+| Push the current branch to the `fork` remote | `npm run git:push` |
+| Build and publish the game to the `gh-pages` branch on `origin` | `npm run deploy` |
+| Publish the multiplayer worker to Cloudflare | `npm --prefix realtime run deploy` |
+
+Release notes are a draft based on commit subjects and are printed to the terminal. You can paste the reviewed notes into this README. Stage the intended files with `git add` before committing. The merge requires a clean working tree and leaves you on `main`. If Git reports conflicts, resolve them and complete the merge, or run `git merge --abort`. To push to a different remote, pass its name, for example `npm run git:push -- origin`.
+
+GitHub Pages publication runs the static build automatically and requires write access to the destination. The Cloudflare command requires `npm --prefix realtime ci` and Wrangler authentication.
