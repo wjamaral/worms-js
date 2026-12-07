@@ -14,7 +14,11 @@ import {
 } from '../src/entities/Projectile/model/projectile';
 import { TerrainModel } from '../src/entities/Terrain/model/terrain';
 import { WEAPON } from '../src/entities/Weapon/model/config';
-import { aimDirection, createWeaponState } from '../src/entities/Weapon/model/weapon';
+import {
+	aimDirection,
+	createWeaponState,
+	type WeaponType,
+} from '../src/entities/Weapon/model/weapon';
 import { createWorld, type GameWorld } from '../src/entities/World/model/world';
 import { WORM } from '../src/entities/Worm/model/config';
 import { NO_INPUT, stepWorm } from '../src/entities/Worm/model/physics';
@@ -53,7 +57,7 @@ function flatWorld(slope = 0): GameWorld {
 		y + world.terrain.bottom < slope * (x + world.terrain.left);
 	return world;
 }
-function projectile(type: 'bazooka' | 'grenade' = 'bazooka', x = 0, y = 150, vx = 100, vy = 0) {
+function projectile(type: WeaponType = 'bazooka', x = 0, y = 150, vx = 100, vy = 0) {
 	const state = createWeaponState();
 	state.selectedWeapon = type;
 	const p = launchProjectile(1, createWorm('owner', 'RED', x, y), state);
@@ -73,6 +77,71 @@ function run(
 		stepProjectile(p, world, [], dt, queue);
 	return queue;
 }
+
+test('F5 selects a sheep and pressing fire releases it without charging', () => {
+	const world = createWorld(800, 600, 13377);
+	const game = createGame(world);
+	const controls = new GameplayControls();
+	assert.equal(controls.press('F5'), true);
+	controls.release('F5');
+	advanceGame(game, world, controls.consume(), dt);
+	assert.equal(game.weapon.selectedWeapon, 'sheep');
+	assert.equal(game.weaponNotice?.weapon, 'sheep');
+	controls.press('Numpad2');
+	controls.release('Numpad2');
+	advanceGame(game, world, controls.consume(), dt);
+	assert.equal(game.weapon.sheepFuse, 2);
+	assert.equal(game.weapon.grenadeFuse, 3);
+	controls.press('Space');
+	advanceGame(game, world, controls.consume(), dt);
+	assert.equal(game.weapon.isCharging, false);
+	assert.equal(game.projectiles[0]?.type, 'sheep');
+	assert.equal(game.projectiles[0]?.fuse, 2);
+	assert.equal(game.match.turnState, 'FIRING');
+	controls.release('Space');
+	advanceGame(game, world, controls.consume(), dt);
+	assert.equal(game.projectiles.length, 1);
+	controls.press('Space');
+	advanceGame(game, world, controls.consume(), dt);
+	assert.equal(game.projectiles.length, 0);
+	assert.equal(game.lastShotResult?.id, 1);
+	assert.equal(game.explosions.effects.length, 1);
+});
+test('the sheep hops on land, bursts once on its timer, and sinks without a blast', () => {
+	const world = flatWorld();
+	const sheep = projectile('sheep', -330, 12, WEAPON.sheep.speed);
+	assert.equal(run(sheep, world, 1).length, 0);
+	assert.ok(sheep.alive && sheep.position.x > -250);
+	const impacts = run(sheep, world, WEAPON.sheep.fuseDelay + WEAPON.sheep.defaultFuse - 1);
+	assert.equal(sheep.alive, false);
+	assert.equal(impacts.length, 1);
+	const ratio = WEAPON.sheep.blast.maxDamage / WEAPON.blast.maxDamage;
+	assert.equal(impacts[0]?.radius, WEAPON.blast.radius * ratio);
+	assert.equal(impacts[0]?.terrainRadius, WEAPON.blast.terrainRadius * ratio);
+	const water = projectile('sheep', 0, -340, WEAPON.sheep.speed, -90);
+	assert.equal(
+		run(water, emptyWorld(), WEAPON.sheep.fuseDelay + WEAPON.sheep.defaultFuse).length,
+		0
+	);
+	assert.equal(water.state, 'submerged');
+	assert.equal(water.alive, false);
+});
+
+test('sheep hop heights vary while identical simulations stay in sync', () => {
+	const world = flatWorld();
+	const first = projectile('sheep', -330, 12, WEAPON.sheep.speed);
+	const second = structuredClone(first);
+	const speeds = new Set<number>();
+	for (let tick = 0; tick < 180; tick++) {
+		const previousHop = first.sheepHops;
+		stepProjectile(first, world, [], dt, []);
+		stepProjectile(second, world, [], dt, []);
+		if (first.sheepHops !== previousHop) speeds.add(first.velocity.y);
+	}
+	assert.ok(speeds.size >= 3);
+	assert.ok(Math.max(...speeds) > WEAPON.sheep.minHopSpeed);
+	assert.deepEqual(first, second);
+});
 
 test('aim increments, decrements, clamps, stays stable, and mirrors with facing', () => {
 	const world = createWorld(800, 600, 13377),

@@ -20,7 +20,7 @@ it.each([false, true])(
 			game.match.turnState = 'TURN_END';
 			advanceGame(game, world, idle, WORM.fixedStep);
 		};
-		choose(['grenade', 'switchWeapon']);
+		choose(['grenade', 'switchWeapon', 'switchWeapon']);
 		expect(game.weapon.selectedWeapon).toBe('bazooka');
 		next();
 		expect(game.match.activeWormId).toBe('BLUE-1');

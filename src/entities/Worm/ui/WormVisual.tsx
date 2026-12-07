@@ -1,6 +1,9 @@
 import { useFrame, useLoader } from '@react-three/fiber';
 import grave from '@src/assets/props/Misc/grave1.png';
 import bazookaPose from '@src/assets/props/Worms/wbaz.png';
+import sheepPose from '@src/assets/props/Worms/wshpbak.png';
+import sheepDownPose from '@src/assets/props/Worms/wshpbakd.png';
+import sheepUpPose from '@src/assets/props/Worms/wshpbaku.png';
 import grenadePose from '@src/assets/props/Worms/wthrgrnd.png';
 import { useEffect, useMemo, useRef } from 'react';
 import { type Group, type Mesh, NearestFilter, type ShaderMaterial, TextureLoader } from 'three';
@@ -12,7 +15,7 @@ import { WORM } from '../model/config';
 import { drowningVisible, drowningY } from '../model/drowning';
 import { advanceGrave, createGraveMotion } from '../model/grave';
 import type { HealthFeedback } from '../model/healthFeedback';
-import { spriteGroundDrop } from '../model/support';
+import { spriteGroundDrop, supportAt } from '../model/support';
 import type { Worm } from '../model/worm';
 import { SPRITES, spriteName } from './sprites';
 import { WormLabel } from './WormLabel';
@@ -82,6 +85,9 @@ export function WormVisual({
 		bazookaPose.src,
 		grenadePose.src,
 		grave.src,
+		sheepPose.src,
+		sheepDownPose.src,
+		sheepUpPose.src,
 	]);
 	useMemo(() => {
 		for (const texture of textures) {
@@ -155,7 +161,19 @@ export function WormVisual({
 			worm.grounded &&
 			state === 'idle' &&
 			equipmentProgress(worm, presentation.weapon) > 0;
-		if (equipped && presentation.weapon) {
+		const carryingSheep = equipped && presentation.weapon?.selectedWeapon === 'sheep';
+		if (carryingSheep && presentation.weapon) {
+			const slope = supportAt(terrain, x, y, worm.collisionRadius)?.slope ?? 0;
+			const relativeSlope = slope * (worm.facing === 'right' ? 1 : -1);
+			const variant = relativeSlope > Math.PI / 12 ? 2 : relativeSlope < -Math.PI / 12 ? 1 : 0;
+			const image = [sheepPose, sheepDownPose, sheepUpPose][variant];
+			const frames = image.height / 60;
+			shader.uMap.value = textures[names.length + 3 + variant];
+			shader.uFrames.value = frames;
+			shader.uFrame.value = Math.round(
+				(1 - equipmentProgress(worm, presentation.weapon)) * (frames - 1)
+			);
+		} else if (equipped && presentation.weapon) {
 			const bazooka = presentation.weapon.selectedWeapon === 'bazooka';
 			const pose = bazooka ? bazookaPose : grenadePose;
 			shader.uMap.value = textures[names.length + (bazooka ? 0 : 1)];

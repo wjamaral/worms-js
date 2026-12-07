@@ -10,12 +10,14 @@ import { NetworkPing, OnlineStatus } from '@shared/ui/OnlineStatus';
 import { createMatchWorld } from '@widgets/Gameplay/model/matchWorld';
 import { deleteSavedGame, restoreSnapshot, type SavedGame } from '@widgets/Gameplay/model/saveGame';
 import { createGame } from '@widgets/Gameplay/model/simulation';
+import cursorArt from '@widgets/MainMenu/assets/cursor.png';
 import { MainMenu } from '@widgets/MainMenu/ui/MainMenu';
 import { WindIndicator } from '@widgets/World/ui/WindIndicator';
 import { WorldScene } from '@widgets/World/ui/WorldScene';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LobbyClient } from '../../shared/realtime/client';
 import { OnlineMatch } from '../../shared/realtime/onlineMatch';
+import styles from './HomePage.module.css';
 
 type Session = Omit<ReturnType<typeof restoreSnapshot>, 'mode'> & {
 	mode: 'pvp' | 'bot' | 'lobby';
@@ -148,6 +150,7 @@ export const HomePage = () => {
 	return (
 		<main
 			role='application'
+			className={styles.surface}
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: Game surface accepts keyboard controls.
 			tabIndex={0}
 			aria-label={t('gameLabel')}
@@ -156,7 +159,7 @@ export const HomePage = () => {
 				height: '100%',
 				position: 'relative',
 				overflow: 'hidden',
-				cursor: exited ? 'default' : 'none',
+				cursor: `url("${cursorArt.src}") 1 0, auto`,
 			}}
 		>
 			{session && (

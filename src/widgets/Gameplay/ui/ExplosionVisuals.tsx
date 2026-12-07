@@ -53,6 +53,8 @@ export function ExplosionVisuals({ game }: { game: Game }) {
 			group.visible = Boolean(fx);
 			if (!fx) continue;
 			group.position.set(fx.position.x, fx.position.y, 11);
+			const size = fx.maxDamage / WEAPON.blast.maxDamage;
+			group.scale.set(size, size, 1);
 			for (const [i, child] of group.children.entries()) {
 				const mesh = child as Mesh,
 					mat = mesh.material as ShaderMaterial;
@@ -60,7 +62,7 @@ export function ExplosionVisuals({ game }: { game: Game }) {
 					const life = i === PARTICLES ? 0.24 : 0.3;
 					mesh.visible = fx.age < life;
 					mesh.position.set(0, 0, (i - PARTICLES + 1) * 0.01);
-					mesh.scale.setScalar(fx.source === 'death' ? 0.7 : 1);
+					mesh.scale.setScalar(1);
 					mat.uniforms.uFrame.value = Math.min(
 						mat.uniforms.uFrames.value - 1,
 						Math.floor(
@@ -92,8 +94,7 @@ export function ExplosionVisuals({ game }: { game: Game }) {
 				);
 				mat.uniforms.uOpacity.value = progress < 0.7 ? 1 : (1 - progress) / 0.3;
 				mesh.scale.setScalar(
-					(fx.source === 'death' ? 0.7 : 1) *
-						(type === 0 ? 0.65 + (i % 4) * 0.22 : type === 1 ? 0.6 + (i % 4) * 0.25 : 0.7)
+					type === 0 ? 0.65 + (i % 4) * 0.22 : type === 1 ? 0.6 + (i % 4) * 0.25 : 0.7
 				);
 			}
 		}

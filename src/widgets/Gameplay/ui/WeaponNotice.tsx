@@ -14,6 +14,8 @@ export function WeaponNotice({ game }: { game: Game }) {
 		element.hidden =
 			!notice || game.time >= notice.until || game.weapon.selectedWeapon !== notice.weapon;
 		if (notice?.weapon === 'bazooka') element.textContent = t('bazooka');
+		else if (notice?.weapon === 'sheep')
+			element.textContent = `${t('sheep')}, ${notice.fuse} ${t('seconds')}`;
 		else if (notice?.weapon === 'grenade')
 			element.textContent = `${t('grenade')}, ${notice.fuse} ${t('seconds')}, ${t('minBounce')}`;
 	});

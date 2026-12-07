@@ -4,7 +4,6 @@
 	bottom: calc(30 * var(--ui-unit));
 	z-index: 50;
 	width: calc(60 * var(--ui-unit));
-	height: calc(74 * var(--ui-unit));
 	box-sizing: border-box;
 	background:
 		linear-gradient(#080808, #080808) padding-box,
@@ -13,7 +12,6 @@
 	border-radius: calc(2 * var(--ui-unit));
 	box-shadow: 0 0 0 calc(0.5 * var(--ui-unit)) #202332;
 	pointer-events: none;
-	cursor: none;
 	overflow: visible;
 	transform: translateX(calc(100% + calc(12 * var(--ui-unit))));
 	visibility: hidden;
@@ -44,7 +42,6 @@
 	background: transparent;
 	color: #888;
 	font: calc(9 * var(--ui-unit)) monospace;
-	cursor: none;
 	text-align: left;
 }
 .menu button:first-child {
@@ -63,6 +60,12 @@
 	width: calc(28 * var(--ui-unit));
 	height: calc(28 * var(--ui-unit));
 	image-rendering: pixelated;
+}
+.sheepIcon {
+	display: grid;
+	place-items: center;
+	font-size: calc(17 * var(--ui-unit));
+	line-height: calc(26 * var(--ui-unit));
 }
 .name {
 	display: block;

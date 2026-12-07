@@ -1,0 +1,17 @@
+﻿.meter {
+	position: absolute;
+	right: calc(8 * var(--ui-unit));
+	bottom: calc(8 * var(--ui-unit));
+	width: calc(146 * var(--ui-unit));
+	height: calc(14 * var(--ui-unit));
+	pointer-events: none;
+}
+
+@media (any-pointer: coarse) {
+	.meter {
+		top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+		right: auto;
+		bottom: auto;
+		left: max(8px, env(safe-area-inset-left));
+	}
+}

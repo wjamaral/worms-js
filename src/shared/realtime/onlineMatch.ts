@@ -2,13 +2,12 @@ import { partyCounts } from '../../entities/Match/model/match';
 import { WORLD_WIDTH_FACTOR } from '../../entities/World/model/world';
 import { WORM } from '../../entities/Worm/model/config';
 import { createMatchWorld } from '../../widgets/Gameplay/model/matchWorld';
+import { advanceGame, createGame, type GameInput } from '../../widgets/Gameplay/model/simulation';
 import {
-	activeWorm,
-	advanceGame,
-	createGame,
-	type GameInput,
-} from '../../widgets/Gameplay/model/simulation';
-import { canControlWorm, canPrepareTurn } from '../../widgets/Gameplay/model/turns';
+	canControlWorm,
+	canDetonateSheep,
+	canPrepareTurn,
+} from '../../widgets/Gameplay/model/turns';
 import type { LobbyClient } from './client';
 import { InputTimeline } from './inputTimeline';
 import { CommitMirror } from './mirror';
@@ -49,9 +48,10 @@ function assignedSeat(simulation: ReturnType<typeof createOnlineGame>) {
 }
 function ownerOf(simulation: ReturnType<typeof createOnlineGame>): Seat | null {
 	const { game } = simulation;
-	if (!canControlWorm(game) && !canPrepareTurn(game)) return null;
+	if (!canControlWorm(game) && !canPrepareTurn(game) && !canDetonateSheep(game)) return null;
 	if (simulation.party) return assignedSeat(simulation) ?? null;
-	return activeWorm(game)?.team === 'RED' ? 'HOST' : 'GUEST';
+	const worm = game.worms.find((candidate) => candidate.id === game.match.activeWormId);
+	return worm?.team === 'RED' ? 'HOST' : worm?.team === 'BLUE' ? 'GUEST' : null;
 }
 /** Shared live/replay tick semantics; presentation never drives this simulation. */
 export function stepOnline(

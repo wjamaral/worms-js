@@ -153,6 +153,7 @@ export const ONLINE_COMMANDS = [
 	'aimDown',
 	'bazooka',
 	'grenade',
+	'sheep',
 	'switchWeapon',
 	'fuse1',
 	'fuse2',

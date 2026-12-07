@@ -16,6 +16,7 @@ import {
 	cancelCharge,
 	createWeaponState,
 	updateAim,
+	WEAPON_ORDER,
 	type WeaponCommand,
 	type WeaponType,
 } from '../../../entities/Weapon/model/weapon';
@@ -34,6 +35,7 @@ import {
 	advanceMatchClock,
 	advanceMatchResolution,
 	canControlWorm,
+	canDetonateSheep,
 	canPrepareTurn,
 	canStartCharge,
 	leaveControl,
@@ -87,7 +89,7 @@ export function createGame(world: GameWorld, counts?: MatchConfig) {
 		teamWeapons: { RED: 'bazooka' as WeaponType, BLUE: 'bazooka' as WeaponType },
 		...(counts?.party ? { playerWeapons: {} as Partial<Record<string, WeaponType>> } : {}),
 		weaponNotice: null as
-			| (({ weapon: 'grenade'; fuse: number } | { weapon: 'bazooka'; fuse?: never }) & {
+			| (({ weapon: 'grenade' | 'sheep'; fuse: number } | { weapon: 'bazooka'; fuse?: never }) & {
 					until: number;
 			  })
 			| null,
@@ -135,7 +137,9 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 		startPreparedTurn(game, true);
 	}
 	if (canControlWorm(game)) game.pendingCommands.push(...input.commands);
-	else game.pendingCommands.length = 0;
+	else if (canDetonateSheep(game)) {
+		if (input.commands.includes('chargeStart')) game.pendingCommands.push('chargeStart');
+	} else game.pendingCommands.length = 0;
 	game.accumulator = Math.min(
 		WORM.maxAccumulatedTime,
 		game.accumulator + Math.max(0, Number.isFinite(elapsed) ? elapsed : 0)
@@ -148,6 +152,7 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 		if (game.match.turnIndex !== turnIndex)
 			world.wind = windForTurn(world.seed, game.match.turnIndex);
 		const controllable = wasControl && canControlWorm(game);
+		const triggerSheep = canDetonateSheep(game) && game.pendingCommands.includes('chargeStart');
 		const botInput = botController(game).consume(game, world);
 		const stepInput = isBotTurn(game) ? botInput : input;
 		if (isBotTurn(game)) game.pendingCommands = [...botInput.commands];
@@ -167,7 +172,10 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 					updateAim(game.weapon, command === 'aimUp' ? 1 : -1, WORM.fixedStep);
 			} else if (command === 'cancelCharge') cancelCharge(game.weapon);
 			else if (command === 'chargeStart') {
-				if (shooter && canStartCharge(game)) {
+				if (shooter && canStartCharge(game) && game.weapon.selectedWeapon === 'sheep') {
+					game.projectiles.push(launchProjectile(game.nextProjectileId++, shooter, game.weapon));
+					leaveControl(game, 'FIRING');
+				} else if (shooter && canStartCharge(game)) {
 					game.weapon.isCharging = true;
 					game.weapon.charge = 0;
 					game.weapon.shooterId = shooter.id;
@@ -182,22 +190,37 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 					leaveControl(game, 'FIRING');
 				}
 				cancelCharge(game.weapon);
-			} else if (command === 'bazooka' || command === 'grenade' || command === 'switchWeapon') {
+			} else if (
+				command === 'bazooka' ||
+				command === 'grenade' ||
+				command === 'sheep' ||
+				command === 'switchWeapon'
+			) {
 				cancelCharge(game.weapon);
 				const selected =
 					command === 'switchWeapon'
-						? game.weapon.selectedWeapon === 'bazooka'
-							? 'grenade'
-							: 'bazooka'
+						? WEAPON_ORDER[
+								(WEAPON_ORDER.indexOf(game.weapon.selectedWeapon) + 1) % WEAPON_ORDER.length
+							]
 						: command;
 				game.weapon.selectedWeapon = selected;
 				if (shooter && !game.playerWeapons) game.teamWeapons[shooter.team] = selected;
 				game.weaponNotice =
 					selected === 'grenade'
 						? { weapon: selected, fuse: game.weapon.grenadeFuse, until: game.time + 2 }
-						: { weapon: selected, until: game.time + 2 };
+						: selected === 'sheep'
+							? {
+									weapon: selected,
+									fuse: game.weapon.sheepFuse ?? WEAPON.sheep.defaultFuse,
+									until: game.time + 2,
+								}
+							: { weapon: selected, until: game.time + 2 };
 			} else if (command.startsWith('fuse')) {
-				game.weapon.grenadeFuse = Number(command.slice(4));
+				const fuse = Number(command.slice(4));
+				if (game.weapon.selectedWeapon === 'sheep') {
+					game.weapon.sheepFuse = fuse;
+					game.weaponNotice = { weapon: 'sheep', fuse, until: game.time + 2 };
+				} else game.weapon.grenadeFuse = fuse;
 				if (game.weapon.selectedWeapon === 'grenade')
 					game.weaponNotice = {
 						weapon: 'grenade',
@@ -234,7 +257,7 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 		}
 		advanceExplosionEffects(game.explosions, WORM.fixedStep);
 		for (const p of game.projectiles) {
-			stepProjectile(p, world, game.worms, WORM.fixedStep, game.explosions.queue);
+			stepProjectile(p, world, game.worms, WORM.fixedStep, game.explosions.queue, triggerSheep);
 			if (!p.alive)
 				game.lastShotResult = {
 					id: p.id,

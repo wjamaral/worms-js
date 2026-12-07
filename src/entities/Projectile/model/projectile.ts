@@ -1,4 +1,5 @@
 import type { Explosion } from '../../Explosion/model/explosion';
+import { seededRandom } from '../../Terrain/model/terrain';
 import { WEAPON } from '../../Weapon/model/config';
 import { aimDirection, type WeaponState, type WeaponType } from '../../Weapon/model/weapon';
 import type { GameWorld } from '../../World/model/world';
@@ -20,16 +21,24 @@ export type Projectile = {
 	submergedAge: number;
 	ownerCleared: boolean;
 	restingOnWormId?: string;
+	sheepHops?: number;
 };
 export function launchProjectile(id: number, worm: Worm, weapon: WeaponState): Projectile {
-	const tuning = WEAPON[weapon.selectedWeapon];
-	const direction = aimDirection(worm, weapon.aimAngle);
+	const type = weapon.selectedWeapon;
+	const sheep = type === 'sheep';
+	const tuning = WEAPON[type];
+	const direction = sheep
+		? { x: worm.facing === 'right' ? 1 : -1, y: 0 }
+		: aimDirection(worm, weapon.aimAngle);
 	const offset = worm.collisionRadius + tuning.radius + WEAPON.launchGap;
 	const position = {
 		x: worm.position.x + direction.x * offset,
-		y: worm.position.y + direction.y * offset,
+		y: worm.position.y + (sheep ? WEAPON.sheep.radius : direction.y * offset),
 	};
-	const speed = tuning.minSpeed + (tuning.maxSpeed - tuning.minSpeed) * weapon.charge;
+	const speed =
+		type === 'sheep'
+			? WEAPON.sheep.speed
+			: WEAPON[type].minSpeed + (WEAPON[type].maxSpeed - WEAPON[type].minSpeed) * weapon.charge;
 	return {
 		id,
 		type: weapon.selectedWeapon,
@@ -39,7 +48,7 @@ export function launchProjectile(id: number, worm: Worm, weapon: WeaponState): P
 		velocity: { x: direction.x * speed, y: direction.y * speed },
 		radius: tuning.radius,
 		age: 0,
-		fuse: weapon.grenadeFuse,
+		fuse: sheep ? (weapon.sheepFuse ?? WEAPON.sheep.defaultFuse) : weapon.grenadeFuse,
 		alive: true,
 		state: 'flying',
 		skipCount: 0,
@@ -64,7 +73,11 @@ export function waterSkip(projectile: Projectile, waterLevel: number) {
 }
 function detonate(projectile: Projectile, explosions: Explosion[]) {
 	projectile.alive = false;
-	explosions.push({ position: { ...projectile.position }, ...WEAPON.blast, source: 'weapon' });
+	explosions.push({
+		position: { ...projectile.position },
+		...(projectile.type === 'sheep' ? WEAPON.sheep.blast : WEAPON.blast),
+		source: 'weapon',
+	});
 }
 function submerge(p: Projectile) {
 	p.state = 'submerged';
@@ -80,7 +93,8 @@ export function stepProjectile(
 	world: GameWorld,
 	worms: Worm[],
 	dt: number,
-	explosions: Explosion[]
+	explosions: Explosion[],
+	triggerSheep = false
 ) {
 	if (!p.alive) return;
 	p.previousPosition = { ...p.position };
@@ -104,6 +118,11 @@ export function stepProjectile(
 	}
 	if (p.position.y - p.radius <= world.waterLevel) {
 		submerge(p);
+		return;
+	}
+	if (p.type === 'sheep') {
+		if (triggerSheep) detonate(p, explosions);
+		else stepSheep(p, world, dt, explosions);
 		return;
 	}
 	if (p.state === 'resting') {
@@ -170,6 +189,48 @@ export function stepProjectile(
 	}
 	if (p.alive && p.type === 'grenade' && p.age + WEAPON.fuseEpsilon >= p.fuse)
 		detonate(p, explosions);
+}
+
+/** Low hops follow the live terrain; steep walls turn the sheep around. */
+function stepSheep(p: Projectile, world: GameWorld, dt: number, explosions: Explosion[]) {
+	const tuning = WEAPON.sheep;
+	p.velocity.y -= tuning.gravity * dt;
+	const direction = Math.sign(p.velocity.x);
+	const speed = Math.abs(p.velocity.x + world.wind * tuning.windAcceleration * dt);
+	p.velocity.x =
+		direction *
+		Math.max(
+			tuning.speed - tuning.maxWindSpeed,
+			Math.min(tuning.speed + tuning.maxWindSpeed, speed)
+		);
+	const steps = Math.max(
+		1,
+		Math.ceil((Math.hypot(p.velocity.x, p.velocity.y) * dt) / WEAPON.maxMotionStep)
+	);
+	const step = dt / steps;
+	for (let i = 0; i < steps; i++) {
+		p.position.x += p.velocity.x * step;
+		p.position.y += p.velocity.y * step;
+		if (p.position.y - p.radius <= world.waterLevel) {
+			submerge(p);
+			return;
+		}
+		const hit = world.terrain.collideCircle(p.position.x, p.position.y, p.radius);
+		if (!hit) continue;
+		p.position.x += hit.normalX * (hit.penetration + WEAPON.collisionSkin);
+		p.position.y += hit.normalY * (hit.penetration + WEAPON.collisionSkin);
+		if (hit.normalY > 0.4 && p.velocity.y <= 0) {
+			const hop = (p.sheepHops ?? 0) + 1;
+			p.sheepHops = hop;
+			const random = seededRandom(
+				world.seed ^ Math.imul(p.id, 0x9e3779b9) ^ Math.imul(hop, 0x85ebca6b)
+			);
+			p.velocity.y = tuning.minHopSpeed + random() * (tuning.maxHopSpeed - tuning.minHopSpeed);
+		} else if (hit.normalY < -0.4 && p.velocity.y > 0) p.velocity.y = 0;
+		if (Math.abs(hit.normalX) >= 0.8 && hit.normalX * p.velocity.x < 0)
+			p.velocity.x = Math.sign(hit.normalX) * tuning.speed;
+	}
+	if (p.age + WEAPON.fuseEpsilon >= tuning.fuseDelay + p.fuse) detonate(p, explosions);
 }
 
 /** One impact reflection; low-speed ground contact uses time-based friction instead of micro-bouncing. */

@@ -57,7 +57,7 @@ it('Q switches weapons once per press and cancels an active charge', () => {
 	controls.release('KeyQ');
 	controls.press('KeyQ');
 	advanceGame(game, world, controls.consume(), 0.1);
-	expect(game.weapon.selectedWeapon).toBe('bazooka');
-	expect(game.weaponNotice?.weapon).toBe('bazooka');
+	expect(game.weapon.selectedWeapon).toBe('sheep');
+	expect(game.weaponNotice?.weapon).toBe('sheep');
 	expect(controls.press('KeyR')).toBe(false);
 });

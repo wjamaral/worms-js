@@ -1,15 +1,16 @@
 import type { Worm } from '../../Worm/model/worm';
 import { WEAPON } from './config';
 
-export type WeaponType = 'bazooka' | 'grenade';
+export const WEAPON_SHORTCUTS = { F1: 'bazooka', F2: 'grenade', F5: 'sheep' } as const;
+export type WeaponType = (typeof WEAPON_SHORTCUTS)[keyof typeof WEAPON_SHORTCUTS];
+export const WEAPON_ORDER = Object.values(WEAPON_SHORTCUTS);
 export type WeaponCommand =
 	| 'aimUp'
 	| 'aimDown'
 	| 'chargeStart'
 	| 'fire'
 	| 'cancelCharge'
-	| 'bazooka'
-	| 'grenade'
+	| WeaponType
 	| 'fuse1'
 	| 'fuse2'
 	| 'fuse3'
@@ -22,6 +23,7 @@ export function createWeaponState() {
 		charge: 0,
 		isCharging: false,
 		grenadeFuse: 3,
+		sheepFuse: undefined as number | undefined,
 		shooterId: null as string | null,
 	};
 }

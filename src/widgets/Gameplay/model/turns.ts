@@ -15,6 +15,15 @@ export function canControlWorm(game: Game) {
 		canControl(game.match) && game.worms.some((w) => w.id === game.match.activeWormId && w.alive)
 	);
 }
+export function canDetonateSheep(game: Game) {
+	const projectile = game.projectiles[0];
+	return (
+		game.match.turnState === 'FIRING' &&
+		projectile?.type === 'sheep' &&
+		projectile.alive &&
+		projectile.state !== 'submerged'
+	);
+}
 export const canAim = canControlWorm;
 export function canPrepareTurn(game: Game) {
 	return (

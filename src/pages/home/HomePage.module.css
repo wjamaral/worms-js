@@ -1,0 +1,3 @@
+﻿.surface :is(a, button, canvas, input, label, select, textarea) {
+	cursor: inherit;
+}

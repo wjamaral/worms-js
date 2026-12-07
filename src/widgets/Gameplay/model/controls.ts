@@ -1,3 +1,4 @@
+import { WEAPON_SHORTCUTS } from '../../../entities/Weapon/model/weapon';
 import type { Command, GameInput } from './simulation';
 export const GAME_KEYS = new Set([
 	'ArrowLeft',
@@ -7,14 +8,18 @@ export const GAME_KEYS = new Set([
 	'Enter',
 	'Backspace',
 	'Space',
-	'F1',
-	'F2',
+	...Object.keys(WEAPON_SHORTCUTS),
 	'KeyQ',
 	'Digit1',
 	'Digit2',
 	'Digit3',
 	'Digit4',
 	'Digit5',
+	'Numpad1',
+	'Numpad2',
+	'Numpad3',
+	'Numpad4',
+	'Numpad5',
 ]);
 /** Browser edges only; all weapon clocks and effects belong to advanceGame. */
 export class GameplayControls {
@@ -46,11 +51,12 @@ export class GameplayControls {
 			if (code === 'ArrowDown') this.aimTap = -1;
 			if (code === 'Enter') this.commands.push('forwardJump');
 			if (code === 'Backspace') this.commands.push('highJump');
-			if (code === 'F1') this.commands.push('bazooka');
-			if (code === 'F2') this.commands.push('grenade');
+			const weapon = WEAPON_SHORTCUTS[code as keyof typeof WEAPON_SHORTCUTS];
+			if (weapon) this.commands.push(weapon);
 			if (code === 'KeyQ') this.commands.push('switchWeapon');
 			if (code === 'Space') this.commands.push('chargeStart');
-			if (/^Digit[1-5]$/.test(code)) this.commands.push(`fuse${code.slice(-1)}` as Command);
+			if (/^(Digit|Numpad)[1-5]$/.test(code))
+				this.commands.push(`fuse${code.slice(-1)}` as Command);
 		}
 		return true;
 	}

@@ -1,3 +1,10 @@
+const BASE_BLAST_DAMAGE = 50;
+
+function weaponBlast(maxDamage: number, knockback: number) {
+	const scale = maxDamage / BASE_BLAST_DAMAGE;
+	return { radius: 75 * scale, terrainRadius: 42 * scale, maxDamage, knockback };
+}
+
 /** World units are pixels, seconds and radians. All gameplay tuning lives here. */
 export const WEAPON = {
 	aimMin: -Math.PI / 2,
@@ -31,6 +38,18 @@ export const WEAPON = {
 		groundRetentionPerSecond: 0.03,
 		submergedMinSpeed: 35,
 	},
+	sheep: {
+		radius: 8,
+		speed: 165,
+		gravity: 800,
+		minHopSpeed: 145,
+		maxHopSpeed: 285,
+		fuseDelay: 1,
+		defaultFuse: 5,
+		windAcceleration: 35,
+		maxWindSpeed: 35,
+		blast: weaponBlast(75, 405),
+	},
 	skip: {
 		minSpeed: 230,
 		maxVerticalRatio: 0.28,
@@ -40,7 +59,7 @@ export const WEAPON = {
 		maxCount: 2,
 		submergedLifetime: 3,
 	},
-	blast: { radius: 75, terrainRadius: 42, maxDamage: 50, knockback: 390 },
+	blast: weaponBlast(BASE_BLAST_DAMAGE, 390),
 	death: { radius: 38, terrainRadius: 22, maxDamage: 30, knockback: 190 },
 	fxDuration: 0.85,
 	equipDelay: 0.25,

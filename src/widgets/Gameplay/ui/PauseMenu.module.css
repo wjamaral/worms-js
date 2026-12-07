@@ -3,7 +3,6 @@
 	position: absolute;
 	inset: 0;
 	pointer-events: auto;
-	cursor: none;
 	color: #fff;
 }
 .group {
@@ -43,7 +42,6 @@
 	font: inherit;
 	padding: 0 calc(3 * var(--ui-unit));
 	line-height: calc(18 * var(--ui-unit));
-	cursor: none;
 }
 .overlay button[data-hovered="true"],
 .overlay button[data-selected="true"],

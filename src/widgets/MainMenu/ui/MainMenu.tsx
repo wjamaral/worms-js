@@ -18,7 +18,6 @@ import loadArt from '../assets/main-screen/load.webp';
 import newGameArt from '../assets/main-screen/new_game.webp';
 import { keepMenuPointerUnlocked } from '../model/releasePointerLock';
 import styles from './MainMenu.module.css';
-import { MainMenuCursor } from './MainMenuCursor';
 import { OnlineLobby } from './OnlineLobby';
 
 const menuArt = { newGame: newGameArt, load: loadArt, controls: controlsArt, about: aboutArt };
@@ -165,9 +164,10 @@ export function MainMenu({
 		['Backspace', 'highJump'],
 		['Backspace × 2', 'backflip'],
 		['Space', 'shoot'],
-		['F1 / F2', 'weapons'],
+		['F1 / F2 / F5', 'weapons'],
 		['Q', 'switchWeapon'],
 		['1–5', 'fuse'],
+		['1–5', 'sheepFuse'],
 		[t('rightMouse'), 'weaponMenu'],
 		[t('mouseWheel'), 'cameraZoom'],
 		[t('leftDrag'), 'cameraPan'],
@@ -175,7 +175,6 @@ export function MainMenu({
 	];
 	return (
 		<section className={styles.screen} aria-label={t('gameMenu')}>
-			<MainMenuCursor />
 			<div className={styles.stars} aria-hidden='true'>
 				{Array.from({ length: 22 }, (_, i) => (
 					<span
@@ -486,7 +485,13 @@ export function MainMenu({
 				<footer className={styles.footer}>
 					<span>© WORMS JS</span>
 					<span>
-						<a href='https://github.com/Ragna13377' target='_blank' rel='noreferrer'>
+						<a href='https://github.com/wjamaral/worms-js' target='_blank' rel='noreferrer'>
+							WJAMARAL
+						</a>
+						<span className={styles.dot} aria-hidden='true'>
+							✦
+						</span>
+						<a href='https://github.com/Ragna13377/worms-js' target='_blank' rel='noreferrer'>
 							RAGNA13377
 						</a>{' '}
 						<span className={styles.dot}>✦</span> 2026

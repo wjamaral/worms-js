@@ -1,6 +1,7 @@
 import type { GameWorld } from '@entities/World/model/world';
 import { useI18n } from '@shared/i18n';
 import { useEffect, useState } from 'react';
+import styles from './WindIndicator.module.css';
 
 const WIND_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const STEP = 5.5;
@@ -50,14 +51,7 @@ export function WindIndicator({ world }: { world: GameWorld }) {
 			width='146'
 			height='14'
 			viewBox='0 0 146 14'
-			style={{
-				position: 'absolute',
-				right: 'calc(8 * var(--ui-unit))',
-				bottom: 'calc(8 * var(--ui-unit))',
-				width: 'calc(146 * var(--ui-unit))',
-				height: 'calc(14 * var(--ui-unit))',
-				pointerEvents: 'none',
-			}}
+			className={styles.meter}
 		>
 			<title>{t('windTitle')}</title>
 			<defs>

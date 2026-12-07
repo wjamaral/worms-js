@@ -3,10 +3,12 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useI18n } from '@shared/i18n';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { isBotTurn } from '../../../entities/Bot/model/controller';
+import { WEAPON } from '../../../entities/Weapon/model/config';
+import { WEAPON_SHORTCUTS } from '../../../entities/Weapon/model/weapon';
 import type { OnlineMatch } from '../../../shared/realtime/onlineMatch';
 import type { GameplayControls } from '../model/controls';
 import type { Game } from '../model/simulation';
-import { canControlWorm, canPrepareTurn } from '../model/turns';
+import { canControlWorm, canDetonateSheep, canPrepareTurn } from '../model/turns';
 import styles from './TouchControls.module.css';
 
 function PressButton({
@@ -76,7 +78,13 @@ export function TouchControls({
 	const canvas = useThree((state) => state.gl.domElement);
 	const [touch, setTouch] = useState(false);
 	const [menu, setMenu] = useState<'weapon' | 'fuse'>();
-	const [state, setState] = useState({ enabled: false, hidden: false, grenade: false, fuse: 3 });
+	const [state, setState] = useState({
+		enabled: false,
+		hidden: false,
+		weapon: game.weapon.selectedWeapon,
+		detonating: false,
+		fuse: 3,
+	});
 	const snapshot = useRef(state);
 	useEffect(() => {
 		const query = window.matchMedia('(any-pointer: coarse)');
@@ -92,29 +100,37 @@ export function TouchControls({
 			!!online?.menuOpen ||
 			!!canvas.dataset.weaponMenu ||
 			game.match.turnState === 'MATCH_END';
-		const enabled =
-			!hidden &&
-			(online
-				? online.canSubmit
-				: !isBotTurn(game) && (canControlWorm(game) || canPrepareTurn(game)));
-		const grenade = game.weapon.selectedWeapon === 'grenade';
-		const fuse = game.weapon.grenadeFuse;
+		const available = !hidden && (online ? online.canSubmit : !isBotTurn(game));
+		const enabled = available && (canControlWorm(game) || canPrepareTurn(game));
+		const detonating = available && canDetonateSheep(game);
+		const weapon = game.weapon.selectedWeapon;
+		const fuse =
+			weapon === 'sheep'
+				? (game.weapon.sheepFuse ?? WEAPON.sheep.defaultFuse)
+				: game.weapon.grenadeFuse;
 		const previous = snapshot.current;
 		if (
 			previous.enabled === enabled &&
 			previous.hidden === hidden &&
-			previous.grenade === grenade &&
-			previous.fuse === fuse
+			previous.weapon === weapon &&
+			previous.fuse === fuse &&
+			previous.detonating === detonating
 		)
 			return;
-		const next = { enabled, hidden, grenade, fuse };
+		const next = { enabled, hidden, weapon, fuse, detonating };
 		snapshot.current = next;
 		setState(next);
-		if (!enabled || !grenade)
+		if (!enabled || weapon === 'bazooka')
 			setMenu((current) => (enabled && current === 'weapon' ? current : undefined));
 	});
 	if (!touch || state.hidden) return null;
-	const { enabled } = state;
+	const { enabled, detonating } = state;
+	const fuseLabel = t(state.weapon === 'sheep' ? 'sheepFuse' : 'fuse');
+	const fireLabel = detonating
+		? 'detonateSheep'
+		: state.weapon === 'sheep'
+			? 'releaseSheep'
+			: 'fireButton';
 	const select = (code: string) => {
 		controls.press(code);
 		controls.release(code);
@@ -165,16 +181,15 @@ export function TouchControls({
 				<div className={styles.actions}>
 					{enabled && menu === 'weapon' && (
 						<fieldset aria-label={t('weaponMenu')} className={styles.choices}>
-							<button type='button' onClick={() => select('F1')}>
-								{t('bazooka')}
-							</button>
-							<button type='button' onClick={() => select('F2')}>
-								{t('grenade')}
-							</button>
+							{Object.entries(WEAPON_SHORTCUTS).map(([key, weapon]) => (
+								<button key={key} type='button' onClick={() => select(key)}>
+									{t(weapon)}
+								</button>
+							))}
 						</fieldset>
 					)}
-					{enabled && menu === 'fuse' && state.grenade && (
-						<fieldset aria-label={t('fuse')} className={styles.choices}>
+					{enabled && menu === 'fuse' && state.weapon !== 'bazooka' && (
+						<fieldset aria-label={fuseLabel} className={styles.choices}>
 							{[1, 2, 3, 4, 5].map((seconds) => (
 								<button
 									type='button'
@@ -196,12 +211,12 @@ export function TouchControls({
 						>
 							{t('weapons')}
 						</button>
-						{state.grenade && (
+						{state.weapon !== 'bazooka' && (
 							<button
 								type='button'
 								disabled={!enabled}
 								aria-expanded={menu === 'fuse'}
-								aria-label={t('fuse')}
+								aria-label={fuseLabel}
 								onClick={() => setMenu(menu === 'fuse' ? undefined : 'fuse')}
 							>
 								{t('fuseButton')} {state.fuse}s
@@ -225,9 +240,9 @@ export function TouchControls({
 						/>
 						<PressButton
 							code='Space'
-							text={t('fireButton')}
-							label={t('touchFire')}
-							enabled={enabled}
+							text={t(fireLabel)}
+							label={t(fireLabel === 'fireButton' ? 'touchFire' : fireLabel)}
+							enabled={enabled || detonating}
 							controls={controls}
 							fire
 						/>

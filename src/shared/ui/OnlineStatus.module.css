@@ -7,7 +7,7 @@
 	place-items: center;
 	background: #0005;
 	color: #fff;
-	cursor: default;
+	cursor: inherit;
 }
 .panel {
 	composes: panel from "./GameUi.module.css";

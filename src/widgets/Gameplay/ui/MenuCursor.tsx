@@ -1,42 +1,29 @@
-import { useI18n } from '@shared/i18n';
-import cursorArt from '@src/assets/props/Misc/cursorr.png';
-import { useEffect, useRef } from 'react';
+﻿import cursorArt from '@widgets/MainMenu/assets/cursor.png';
+import { useEffect, useState } from 'react';
 
-/** The same original sprite frame and transparency key for both game menus. */
+/** Pointer lock hides the system cursor, so the game menu draws the same icon at its virtual pointer. */
 export function MenuCursor({ x, y }: { x: number; y: number }) {
-	const ref = useRef<HTMLCanvasElement>(null);
+	const [locked, setLocked] = useState(false);
 	useEffect(() => {
-		const image = new Image();
-		image.onload = () => {
-			const context = ref.current?.getContext('2d');
-			if (!context) return;
-			context.imageSmoothingEnabled = false;
-			context.drawImage(image, 0, 20 * 60, 60, 60, 0, 0, 60, 60);
-			const pixels = context.getImageData(0, 0, 60, 60);
-			for (let i = 0; i < pixels.data.length; i += 4)
-				if (pixels.data[i] === 128 && pixels.data[i + 1] === 128 && pixels.data[i + 2] === 192)
-					pixels.data[i + 3] = 0;
-			context.putImageData(pixels, 0, 0);
-		};
-		image.src = cursorArt.src;
-		return () => {
-			image.onload = null;
-		};
+		const update = () => setLocked(document.pointerLockElement !== null);
+		update();
+		document.addEventListener('pointerlockchange', update);
+		return () => document.removeEventListener('pointerlockchange', update);
 	}, []);
-	const { t } = useI18n();
+	if (!locked) return null;
 	return (
-		<canvas
-			ref={ref}
-			width={60}
-			height={60}
-			tabIndex={-1}
-			aria-label={t('menuCursor')}
+		// biome-ignore lint/performance/noImgElement: The icon renders at its native cursor size.
+		<img
+			src={cursorArt.src}
+			width={38}
+			height={48}
+			alt=''
+			aria-hidden='true'
+			data-game-menu-cursor
 			style={{
 				position: 'absolute',
-				left: `calc(${x}px - 20 * var(--ui-unit))`,
-				top: `calc(${y}px - 20 * var(--ui-unit))`,
-				width: 'calc(60 * var(--ui-unit))',
-				height: 'calc(60 * var(--ui-unit))',
+				left: x - 1,
+				top: y,
 				pointerEvents: 'none',
 				imageRendering: 'pixelated',
 				zIndex: 3,

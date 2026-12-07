@@ -35,7 +35,7 @@ import {
 	createGame,
 	followCamera,
 } from '../model/simulation';
-import { canControlWorm, canPrepareTurn } from '../model/turns';
+import { canControlWorm, canDetonateSheep, canPrepareTurn } from '../model/turns';
 import { DrowningVisuals } from './DrowningVisuals';
 import { MatchHud } from './MatchHud';
 import { PauseMenu } from './PauseMenu';
@@ -47,7 +47,7 @@ import { WeaponVisuals } from './WeaponVisuals';
 function controlsEnabled(game: Game, online: OnlineMatch | undefined, blocked: boolean) {
 	return online
 		? online.canSubmit && !online.menuOpen && !blocked
-		: !isBotTurn(game) && (canControlWorm(game) || canPrepareTurn(game));
+		: !isBotTurn(game) && (canControlWorm(game) || canPrepareTurn(game) || canDetonateSheep(game));
 }
 
 function ReadySignal({ onReady }: { onReady: () => void }) {
@@ -149,7 +149,6 @@ export function Gameplay({
 		if (!sessionActive || !(camera instanceof OrthographicCamera)) return;
 		const canvas = gl.domElement;
 		let drag: { id: number; x: number; y: number } | undefined;
-		const cursor = canvas.style.cursor;
 		const originalTouchAction = canvas.style.touchAction;
 		const fingers = new Map<number, { x: number; y: number }>();
 		canvas.style.touchAction = 'none';
@@ -226,7 +225,6 @@ export function Gameplay({
 			}
 			cameraControl.dragging = false;
 			panCamera(cameraControl, 0);
-			canvas.style.cursor = cursor;
 			if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
 		};
 		const end = (event: PointerEvent) => {
@@ -271,7 +269,6 @@ export function Gameplay({
 					return;
 				inspect();
 				cameraControl.dragging = true;
-				canvas.style.cursor = 'grabbing';
 				translate(dx, dy, bounds);
 				drag.x = event.clientX;
 				drag.y = event.clientY;

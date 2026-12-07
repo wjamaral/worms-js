@@ -15,6 +15,7 @@ import arrow from '@src/assets/props/Misc/arrowdnr.png';
 import reticle from '@src/assets/props/Misc/crshairr.png';
 import grenade from '@src/assets/props/Weapons/grenade.png';
 import missile from '@src/assets/props/Weapons/missile.png';
+import sheepWalk from '@src/assets/props/Weapons/sheepwlk.png';
 import { useMemo, useRef, useState } from 'react';
 import {
 	Color,
@@ -99,6 +100,7 @@ export function WeaponVisuals({
 		arrow.src,
 		smokeArt.src,
 		blueArrow.src,
+		sheepWalk.src,
 	]);
 	useMemo(() => {
 		for (const texture of textures) {
@@ -181,8 +183,11 @@ export function WeaponVisuals({
 					mat.uniforms.uOpacity.value = p?.type === 'bazooka' ? 1 : Math.max(0, 1 - age / 0.35);
 				}
 			}
+		const countdownAge = p?.type === 'sheep' ? p.age - WEAPON.sheep.fuseDelay : (p?.age ?? 0);
+		const showCountdown =
+			!!p && p.type !== 'bazooka' && p.state !== 'submerged' && countdownAge >= 0;
 		if (countdownGroup.current) {
-			countdownGroup.current.visible = p?.type === 'grenade' && p.state !== 'submerged';
+			countdownGroup.current.visible = showCountdown;
 			if (p) {
 				const a = presentation.interpolationAlpha;
 				countdownGroup.current.position.set(
@@ -193,15 +198,14 @@ export function WeaponVisuals({
 			}
 		}
 		if (countdown.current) {
-			countdown.current.style.display =
-				p?.type === 'grenade' && p.state !== 'submerged' ? 'inline-flex' : 'none';
-			if (p?.type === 'grenade') {
-				const value = Math.max(1, Math.ceil(p.fuse - p.age));
+			countdown.current.style.display = showCountdown ? 'inline-flex' : 'none';
+			if (p && p.type !== 'bazooka') {
+				const value = Math.max(1, Math.ceil(p.fuse - countdownAge));
 				if (value !== countdownValue) setCountdownValue(value);
 			}
 		}
 		if (projectile.current && shotMaterial.current) {
-			projectile.current.visible = Boolean(p);
+			projectile.current.visible = !!p && (p.type !== 'sheep' || p.state !== 'submerged');
 			if (p) {
 				const a = presentation.interpolationAlpha;
 				projectile.current.position.set(
@@ -211,11 +215,18 @@ export function WeaponVisuals({
 				);
 				shotMaterial.current.uniforms.uWaterTint.value = p.state === 'submerged' ? 0.4 : 0;
 				projectile.current.scale.setScalar(p.type === 'bazooka' ? 0.85 : 0.8);
-				const image = p.type === 'bazooka' ? missile : grenade;
-				shotMaterial.current.uniforms.uMap.value = textures[p.type === 'bazooka' ? 0 : 1];
-				shotMaterial.current.uniforms.uFrames.value = image.height / 60;
+				const image = p.type === 'sheep' ? sheepWalk : p.type === 'bazooka' ? missile : grenade;
+				const frames = image.height / 60;
+				shotMaterial.current.uniforms.uMap.value =
+					textures[p.type === 'sheep' ? 6 : p.type === 'bazooka' ? 0 : 1];
+				shotMaterial.current.uniforms.uFrames.value = frames;
 				shotMaterial.current.uniforms.uFrame.value =
-					p.type === 'grenade' ? grenadeSpinFrame(p, image.height / 60) : 0;
+					p.type === 'sheep'
+						? Math.floor(p.age * 16) % frames
+						: p.type === 'grenade'
+							? grenadeSpinFrame(p, frames)
+							: 0;
+				if (p.type === 'sheep' && p.velocity.x < 0) projectile.current.scale.x *= -1;
 				// The missile's first frame points up; rotate the art into actual velocity.
 				projectile.current.rotation.z =
 					p.type === 'bazooka' ? Math.atan2(p.velocity.y, p.velocity.x) - Math.PI / 2 : 0;
@@ -223,7 +234,11 @@ export function WeaponVisuals({
 		}
 		const worm = activeWorm(game);
 		const ready = Boolean(
-			canControlWorm(game) && worm && equipmentProgress(worm, game.weapon) >= 1 && !p
+			game.weapon.selectedWeapon !== 'sheep' &&
+				canControlWorm(game) &&
+				worm &&
+				equipmentProgress(worm, game.weapon) >= 1 &&
+				!p
 		);
 		if (marker.current && markerMaterial.current) {
 			marker.current.visible = Boolean(worm && game.turnMarker && !p && !game.weapon.isCharging);
