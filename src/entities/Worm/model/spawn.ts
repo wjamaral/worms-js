@@ -17,6 +17,8 @@ export function spawnWorms(
 		if (!Number.isInteger(count) || count < 1 || count > (party ? MAX_PARTY_PLAYERS / 2 : 3))
 			throw new RangeError('Invalid team size for this match format');
 	const worms: Worm[] = [];
+	let bestLayout: Worm[] = [];
+	const total = counts.RED + counts.BLUE;
 	const names = wormNames(world.seed);
 	const random = seededRandom(world.seed ^ 0x5702);
 	const margin = SPAWN.edgeMargin + WORM.radius;
@@ -46,23 +48,25 @@ export function spawnWorms(
 		worm.name = names[worms.length];
 		worms.push(worm);
 	};
-	for (const team of ['RED', 'BLUE'] as const) {
-		const teamCount = () => worms.filter((worm) => worm.team === team).length;
-		for (
-			let attempt = 0;
-			attempt < SPAWN.attemptsPerTeam && teamCount() < counts[team];
-			attempt++
-		) {
-			// Prefer opposing halves; fallback can use the entire island but preserves spacing.
-			const fraction =
-				party === 'freeForAll' ? random() : (team === 'RED' ? 0 : 0.5) + random() * 0.5;
-			trySpawn(team, world.terrain.left + margin + fraction * span);
+	// Early placements can leave too little room for the rest of the roster.
+	for (let layout = 0; layout < SPAWN.layoutAttempts; layout++) {
+		worms.length = 0;
+		for (const team of ['RED', 'BLUE'] as const) {
+			const teamCount = () => worms.filter((worm) => worm.team === team).length;
+			for (
+				let attempt = 0;
+				attempt < SPAWN.attemptsPerTeam && teamCount() < counts[team];
+				attempt++
+			)
+				trySpawn(team, world.terrain.left + margin + random() * span);
+			for (let index = 0; index < SPAWN.fallbackCandidates && teamCount() < counts[team]; index++)
+				trySpawn(
+					team,
+					world.terrain.left + margin + ((index + 0.5) / SPAWN.fallbackCandidates) * span
+				);
 		}
-		for (let index = 0; index < SPAWN.fallbackCandidates && teamCount() < counts[team]; index++)
-			trySpawn(
-				team,
-				world.terrain.left + margin + ((index + 0.5) / SPAWN.fallbackCandidates) * span
-			);
+		if (worms.length === total) return { worms, missing: 0 };
+		if (worms.length > bestLayout.length) bestLayout = worms.slice();
 	}
-	return { worms, missing: counts.RED + counts.BLUE - worms.length };
+	return { worms: bestLayout, missing: total - bestLayout.length };
 }

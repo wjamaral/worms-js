@@ -36,6 +36,7 @@ export const WORM = {
 } as const;
 
 export const SPAWN = {
+	layoutAttempts: 16,
 	attemptsPerTeam: 600,
 	fallbackCandidates: 800,
 	edgeMargin: 32,

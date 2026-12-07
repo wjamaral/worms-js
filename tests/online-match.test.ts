@@ -95,8 +95,10 @@ describe('authoritative checksum', () => {
 	});
 });
 it('two independent simulations and refreshed HOST/GUEST replay weapons, terrain, deaths and later turns through a ten-minute match', async () => {
-	const a = createOnlineGame(config),
-		b = createOnlineGame(config);
+	// This map lets the scripted moves exercise both weapons and a worm death.
+	const replayConfig = { ...config, seed: 1 };
+	const a = createOnlineGame(replayConfig),
+		b = createOnlineGame(replayConfig);
 	expect(a.world.width).toBe(1280);
 	expect(a.world.height).toBe(720);
 	const timelines = [new InputTimeline(), new InputTimeline()];
@@ -234,7 +236,7 @@ it('two independent simulations and refreshed HOST/GUEST replay weapons, terrain
 	expect(recoveries.size).toBe(6);
 	for (const snapshot of recoveries.values()) {
 		const progress: number[] = [];
-		const recovered = await replayOnline(config, snapshot.history, snapshot.tick, (p) =>
+		const recovered = await replayOnline(replayConfig, snapshot.history, snapshot.tick, (p) =>
 			progress.push(p)
 		);
 		expect(recovered.hash).toBe(snapshot.hash);

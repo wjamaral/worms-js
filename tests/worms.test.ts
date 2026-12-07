@@ -290,12 +290,15 @@ test('a very fast double Backspace queued within one fixed step still triggers a
 });
 
 test('regeneration across many seeds preserves safe six-worm spawning', () => {
+	const redHalves = new Set<boolean>();
+	const blueHalves = new Set<boolean>();
 	for (let seed = 0; seed < 40; seed++) {
 		const world = createWorld(960, 640, seed * 1234567);
 		const result = spawnWorms(world);
 		assert.equal(result.missing, 0, `seed ${seed}`);
 		assert.equal(result.worms.length, 6);
 		for (const worm of result.worms) {
+			(worm.team === 'RED' ? redHalves : blueHalves).add(worm.position.x < 0);
 			assert.ok(worm.position.y - worm.collisionRadius > world.waterLevel + 30);
 			assert.equal(
 				world.terrain.collideCircle(worm.position.x, worm.position.y, worm.collisionRadius),
@@ -304,6 +307,8 @@ test('regeneration across many seeds preserves safe six-worm spawning', () => {
 			assert.ok(supportAt(world.terrain, worm.position.x, worm.position.y, worm.collisionRadius));
 		}
 	}
+	assert.equal(redHalves.size, 2);
+	assert.equal(blueHalves.size, 2);
 });
 
 test('a damaging landing immediately reduces real HP and dead worms cannot move or jump', () => {
