@@ -329,7 +329,7 @@ export class LobbyClient {
 		if (configured) return configured.replace(/\/$/, '');
 		if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname))
 			return 'http://127.0.0.1:8787';
-		return 'https://worms-js-realtime.godfrey-namco.workers.dev';
+		return 'https://worms-js-realtime.worms-js-realtime.workers.dev';
 	}
 	private storageKey(roomId: string) {
 		return `worms-lobby:${this.backend()}:${roomId}`;

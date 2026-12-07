@@ -178,7 +178,7 @@ export default async function onlineBrowserSmoke(page, base = 'http://127.0.0.1:
 			const room = new URL(location.href).searchParams.get('room');
 			const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 			const r = await fetch(
-				`${local ? 'http://127.0.0.1:8787' : 'https://worms-js-realtime.godfrey-namco.workers.dev'}/rooms/${room}/join`,
+				`${local ? 'http://127.0.0.1:8787' : 'https://worms-js-realtime.worms-js-realtime.workers.dev'}/rooms/${room}/join`,
 				{ method: 'POST' }
 			);
 			return { status: r.status, body: await r.json() };
