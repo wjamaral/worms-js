@@ -96,7 +96,7 @@ describe('authoritative checksum', () => {
 });
 it('two independent simulations and refreshed HOST/GUEST replay weapons, terrain, deaths and later turns through a ten-minute match', async () => {
 	// This map lets the scripted moves exercise both weapons and a worm death.
-	const replayConfig = { ...config, seed: 2 };
+	const replayConfig = { ...config, seed: 3 };
 	const a = createOnlineGame(replayConfig),
 		b = createOnlineGame(replayConfig);
 	expect(a.world.width).toBe(1280);

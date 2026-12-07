@@ -32,11 +32,11 @@ export function generateSurface(width: number, height: number, seed: number): Fl
 			surface[x] += (knots[index] * (1 - smooth) + knots[index + 1] * smooth) * height * amplitude;
 		}
 	}
-	// Ocean margins occupy 5% at either end; smooth shores rise over 16%.
+	// Ocean margins occupy 3% at either end; smooth shores rise over 16%.
 	for (let x = 0; x < width; x++) {
 		const distance = Math.min(x, width - 1 - x) / width;
-		const t = Math.max(0, Math.min(1, (distance - 0.05) / 0.16));
-		surface[x] = (surface[x] + height * 0.57) * t * t * (3 - 2 * t);
+		const t = Math.max(0, Math.min(1, (distance - 0.03) / 0.16));
+		surface[x] = (surface[x] + height * 0.6) * t * t * (3 - 2 * t);
 	}
 	return surface;
 }
