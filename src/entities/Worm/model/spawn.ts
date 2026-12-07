@@ -1,4 +1,4 @@
-import type { PartyFormat } from '../../Match/model/match';
+import { MAX_PARTY_PLAYERS, type PartyFormat } from '../../Match/model/match';
 import { seededRandom } from '../../Terrain/model/terrain';
 import type { GameWorld } from '../../World/model/world';
 import { SPAWN, WORM } from './config';
@@ -14,7 +14,7 @@ export function spawnWorms(
 	party?: PartyFormat
 ) {
 	for (const count of Object.values(counts))
-		if (!Number.isInteger(count) || count < 1 || count > (party ? 5 : 3))
+		if (!Number.isInteger(count) || count < 1 || count > (party ? MAX_PARTY_PLAYERS / 2 : 3))
 			throw new RangeError('Invalid team size for this match format');
 	const worms: Worm[] = [];
 	const names = wormNames(world.seed);

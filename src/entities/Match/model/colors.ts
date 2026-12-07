@@ -10,6 +10,12 @@ export const FREE_FOR_ALL_COLORS = [
 	'#fba5d3',
 	'#d6ee74',
 	'#aeb4ca',
+	'#ff637e',
+	'#61c3ff',
+	'#3bc39a',
+	'#f69e28',
+	'#ba82ef',
+	'#fff1c4',
 ] as const;
 
 export const TEAM_COLORS = { RED: '#ff8080', BLUE: '#a0a0ff' } as const;

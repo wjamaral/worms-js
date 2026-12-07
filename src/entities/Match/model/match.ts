@@ -7,9 +7,10 @@ export type MatchMode =
 	| { type: 'online' }
 	| { type: 'bot'; humanTeam: Team; botTeam: Team };
 export type PartyFormat = 'teams' | 'freeForAll';
+export const MAX_PARTY_PLAYERS = 16;
 export function partyCounts(players: number): TeamCounts {
-	if (!Number.isInteger(players) || players < 2 || players > 10)
-		throw new RangeError('A party must have 2–10 players');
+	if (!Number.isInteger(players) || players < 2 || players > MAX_PARTY_PLAYERS)
+		throw new RangeError(`A party must have 2–${MAX_PARTY_PLAYERS} players`);
 	return { RED: Math.ceil(players / 2), BLUE: Math.floor(players / 2) };
 }
 export type MatchConfig = TeamCounts & {
@@ -54,7 +55,7 @@ export function createMatch(worms: Worm[], config: MatchConfig = { RED: 3, BLUE:
 		if (
 			!Number.isInteger(config[team]) ||
 			config[team] < 1 ||
-			config[team] > (config.party ? 5 : 3)
+			config[team] > (config.party ? MAX_PARTY_PLAYERS / 2 : 3)
 		)
 			throw new RangeError('Invalid team size for this match format');
 	const order = turnOrder(worms);

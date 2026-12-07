@@ -162,6 +162,15 @@
 	font-size: calc(12 * var(--ui-unit));
 	letter-spacing: calc(2 * var(--ui-unit));
 }
+.footerBrand {
+	display: flex;
+	align-items: baseline;
+	gap: calc(8 * var(--ui-unit));
+	white-space: nowrap;
+}
+.version {
+	letter-spacing: normal;
+}
 .dot {
 	color: #d7b973;
 	margin: 0 calc(7 * var(--ui-unit));
@@ -241,6 +250,21 @@
 .lobbyBody {
 	user-select: none;
 	gap: calc(12 * var(--ui-unit));
+}
+.lobbyPlayers {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(140 * var(--ui-unit))), 1fr));
+	gap: calc(6 * var(--ui-unit));
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.lobbyPlayers li {
+	min-width: 0;
+	padding: calc(6 * var(--ui-unit)) calc(8 * var(--ui-unit));
+	border-radius: calc(5 * var(--ui-unit));
+	background: #282c49;
+	overflow-wrap: anywhere;
 }
 .lobbyStatusRow {
 	display: flex;

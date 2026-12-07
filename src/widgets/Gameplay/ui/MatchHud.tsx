@@ -1,7 +1,10 @@
+import type { GameWorld } from '@entities/World/model/world';
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useI18n } from '@shared/i18n';
 import gameUi from '@shared/ui/GameUi.module.css';
+import { NetworkPing } from '@shared/ui/OnlineStatus';
+import { WindIndicator } from '@widgets/World/ui/WindIndicator';
 import { useMemo, useRef } from 'react';
 import { TEAM_COLORS } from '../../../entities/Match/model/colors';
 import { MATCH, teamCurrentHp, teamMaxHp } from '../../../entities/Match/model/match';
@@ -11,12 +14,18 @@ import styles from './MatchHud.module.css';
 
 export function MatchHud({
 	game,
+	world,
 	onExit,
 	playerName,
+	showPing,
+	ping,
 }: {
 	game: Game;
+	world: GameWorld;
 	onExit: () => void;
 	playerName?: string;
+	showPing: boolean;
+	ping?: number;
 }) {
 	const { t } = useI18n();
 	const teamName = (team: 'RED' | 'BLUE') => {
@@ -124,47 +133,51 @@ export function MatchHud({
 			style={{ pointerEvents: 'none' }}
 		>
 			<div ref={root} className={styles.hud}>
-				<div className={styles.teams} hidden={game.match.config.party === 'freeForAll'}>
-					{(['BLUE', 'RED'] as const).map((team) => (
-						<div
-							key={team}
-							data-team-row={team}
-							className={styles.team}
-							style={{
-								color: TEAM_COLORS[team],
-								transform: `translateY(calc(${team === 'BLUE' ? 0 : 19} * var(--ui-unit)))`,
-							}}
-						>
-							<span className={styles.name}>{teamName(team)}</span>
-							<span className={styles.emblem} aria-hidden='true'>
-								⚔
-							</span>
-							<div
-								className={styles.track}
-								role='progressbar'
-								aria-label={`${teamName(team)} ${t('hp')}`}
-								aria-valuemin={0}
-								aria-valuemax={teamMaxHp(game.match, team)}
-								aria-valuenow={teamMaxHp(game.match, team)}
-							>
-								<div className={styles.bar} data-team-bar={team} />
-							</div>
-						</div>
-					))}
-				</div>
 				<output className={styles.preparation} data-turn-identity />
-				<div className={styles.turn}>
-					{playerName && (
-						<span className={gameUi.readout}>
-							{t('yourCharacter')} {playerName}
-						</span>
-					)}
-					<output className={gameUi.readout} data-match-timer aria-label={t('matchClock')}>
-						10:00
-					</output>
-					<output className={styles.timer} data-turn-timer aria-label={t('turnClock')}>
-						45
-					</output>
+				<div className={styles.summary}>
+					<div className={styles.teams} hidden={game.match.config.party === 'freeForAll'}>
+						{(['BLUE', 'RED'] as const).map((team) => (
+							<div
+								key={team}
+								data-team-row={team}
+								className={styles.team}
+								style={{
+									color: TEAM_COLORS[team],
+									transform: `translateY(calc(${team === 'BLUE' ? 0 : 19} * var(--ui-unit)))`,
+								}}
+							>
+								<span className={styles.name}>{teamName(team)}</span>
+								<span className={styles.emblem} aria-hidden='true'>
+									⚔
+								</span>
+								<div
+									className={styles.track}
+									role='progressbar'
+									aria-label={`${teamName(team)} ${t('hp')}`}
+									aria-valuemin={0}
+									aria-valuemax={teamMaxHp(game.match, team)}
+									aria-valuenow={teamMaxHp(game.match, team)}
+								>
+									<div className={styles.bar} data-team-bar={team} />
+								</div>
+							</div>
+						))}
+					</div>
+					<div className={styles.turn}>
+						{playerName && (
+							<span className={gameUi.readout}>
+								{t('yourCharacter')} {playerName}
+							</span>
+						)}
+						{showPing && <NetworkPing ping={ping} framed />}
+						<output className={gameUi.readout} data-match-timer aria-label={t('matchClock')}>
+							10:00
+						</output>
+						<output className={styles.timer} data-turn-timer aria-label={t('turnClock')}>
+							45
+						</output>
+						<WindIndicator world={world} />
+					</div>
 				</div>
 				<div className={styles.end} data-match-end hidden>
 					<output data-match-result />

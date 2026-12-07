@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { version } from '../../../../package.json';
 import {
 	DEFAULT_MATCH_CLOCK,
 	isMatchClock,
@@ -483,7 +484,18 @@ export function MainMenu({
 					</p>
 				)}
 				<footer className={styles.footer}>
-					<span>© WORMS JS</span>
+					<span className={styles.footerBrand}>
+						<span>© WORMS JS</span>
+						<a
+							className={styles.version}
+							href='https://github.com/wjamaral/worms-js#release-notes'
+							target='_blank'
+							rel='noreferrer'
+							aria-label={`${t('releaseNotes')} · v${version}`}
+						>
+							v{version}
+						</a>
+					</span>
 					<span>
 						<a href='https://github.com/wjamaral/worms-js' target='_blank' rel='noreferrer'>
 							WJAMARAL

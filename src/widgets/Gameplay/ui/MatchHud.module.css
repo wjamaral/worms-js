@@ -8,12 +8,19 @@
 	color: white;
 	pointer-events: none;
 }
-.teams {
+.summary {
 	position: absolute;
+	inset-inline: calc(8 * var(--ui-unit));
 	bottom: calc(8 * var(--ui-unit));
-	left: 50%;
-	transform: translateX(-50%);
 	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: end;
+	column-gap: calc(8 * var(--ui-unit));
+}
+.teams {
+	grid-area: 1 / 2;
+	display: grid;
+	min-width: 0;
 	gap: calc(2 * var(--ui-unit));
 	height: calc(36 * var(--ui-unit));
 }
@@ -29,6 +36,7 @@
 	height: calc(17 * var(--ui-unit));
 }
 .name {
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -61,12 +69,18 @@
 	border-radius: calc(1 * var(--ui-unit));
 }
 .turn {
-	position: absolute;
-	bottom: calc(8 * var(--ui-unit));
-	left: calc(6 * var(--ui-unit));
+	grid-area: 1 / 1;
+	justify-self: start;
+	min-width: 0;
+	max-width: 100%;
 	display: grid;
 	justify-items: center;
 	gap: calc(5 * var(--ui-unit));
+}
+.turn > span {
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 .timer {
 	font-size: calc(30 * var(--ui-unit));
@@ -116,9 +130,16 @@
 	opacity: 0;
 	pointer-events: none;
 }
-@media (max-width: 420px) {
+@media (max-width: 540px) {
+	.summary {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.teams {
+		justify-self: end;
+		max-width: 100%;
+	}
 	.team {
-		grid-template-columns: auto calc(17 * var(--ui-unit)) calc(64 * var(--ui-unit));
+		grid-template-columns: minmax(0, auto) calc(17 * var(--ui-unit)) calc(64 * var(--ui-unit));
 		font-size: calc(12 * var(--ui-unit));
 	}
 	.name {
@@ -127,8 +148,9 @@
 }
 
 @media (any-pointer: coarse) {
-	.turn,
-	.teams {
-		bottom: calc(max(10px, env(safe-area-inset-bottom)) + 100px);
+	.summary {
+		inset-inline-start: max(8px, env(safe-area-inset-left));
+		inset-inline-end: max(8px, env(safe-area-inset-right));
+		bottom: calc(max(10px, env(safe-area-inset-bottom)) + 152px);
 	}
 }

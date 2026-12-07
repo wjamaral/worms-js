@@ -74,6 +74,7 @@ export function WorldScene({
 	onExit,
 	initialGame,
 	online,
+	onlinePing,
 	mode,
 	active = true,
 }: {
@@ -84,6 +85,7 @@ export function WorldScene({
 	onExit: () => void;
 	initialGame?: Game;
 	online?: OnlineMatch;
+	onlinePing?: number;
 	mode?: GameMode;
 	active?: boolean;
 }) {
@@ -104,6 +106,7 @@ export function WorldScene({
 				world={world}
 				initialGame={initialGame}
 				online={online}
+				onlinePing={onlinePing}
 				mode={mode}
 				statusRef={statusRef}
 				onReady={onReady}

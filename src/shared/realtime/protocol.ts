@@ -13,6 +13,12 @@ export const SEATS = [
 	'PLAYER8',
 	'PLAYER9',
 	'PLAYER10',
+	'PLAYER11',
+	'PLAYER12',
+	'PLAYER13',
+	'PLAYER14',
+	'PLAYER15',
+	'PLAYER16',
 ] as const;
 export type Seat = (typeof SEATS)[number];
 export const isSeat = (value: unknown): value is Seat => SEATS.some((seat) => seat === value);
@@ -25,6 +31,7 @@ export const validPlayerName = (value: unknown): value is string =>
 	typeof value === 'string' && value.length <= PLAYER_NAME_LIMIT;
 export type RoomState = {
 	clock?: MatchClock;
+	players?: { seat: Seat; name?: string }[];
 	party?: { format: PartyFormat; connected: number; names?: PartyNames };
 	roster?: number;
 	matchStarted?: boolean;
@@ -48,6 +55,7 @@ export type ServerMessage =
 export const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const ROOM_ID_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 export const MAX_MESSAGE_BYTES = 1024;
+export const MAX_LOBBY_SNAPSHOT_BYTES = 4096;
 export const MAX_SIGNAL_BYTES = 16384;
 export type IceCandidate = {
 	candidate?: string;
@@ -125,6 +133,7 @@ export function parsePeerMessage(raw: string): { type: 'PING_PEER'; value: strin
 
 export const ONLINE = {
 	worldWidth: 1280,
+	largeWorldWidth: 2304,
 	worldHeight: 720,
 	inputDelay: 2,
 	progressMs: 100,
@@ -180,7 +189,12 @@ export type InputChange = {
 	aimDirection?: -1 | 0 | 1;
 	commands: OnlineCommand[];
 };
+export function onlineWorldWidth(players = 2) {
+	return players > 10 ? ONLINE.largeWorldWidth : ONLINE.worldWidth;
+}
+
 export type OnlineConfig = {
+	classicNames?: [string, string];
 	clock?: MatchClock;
 	party?: PartyRoster;
 	matchId: string;

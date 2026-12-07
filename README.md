@@ -10,12 +10,13 @@ This is an unofficial fan project, made with respect for Team17 and the original
 
 ## Release notes
 
-### Unreleased
+### v0.2.0
 
 #### Multiplayer and match settings
 
-- Added local hot-seat and private online matches for 2–10 players, with one worm per player. Choose two automatically balanced teams or free-for-all.
-- Free-for-all players can enter their own names and each get a distinct color. Eliminated players are skipped in the turn order.
+- Two Teams and Free for All support 2–16 players online and 2–10 in local hot-seat play, with one worm per player. Online rooms with more than 10 players use a wider map.
+- Every online lobby shows connected players as they join or leave. Each player can edit their own name before the match, including in Classic mode.
+- Free for All assigns a distinct color to each player and supports custom names in local play. Eliminated players are skipped in the turn order.
 - Local matches and online rooms can set the match length from 1 to 20 minutes and the turn length from 10 to 120 seconds. The defaults are 10 minutes and 45 seconds. Online guests see the settings before the match starts.
 
 #### Weapons and combat
@@ -30,14 +31,14 @@ This is an unofficial fan project, made with respect for Team17 and the original
 
 - Added smartphone buttons for movement, aim, jumping, firing, weapon selection, fuse settings and pause. Hold **Fire** to charge a bazooka or grenade shot, then release to fire. The Sheep has separate release and detonate actions.
 - Drag the map with one finger to pan and pinch with two fingers to zoom. With a mouse, drag with the left button to pan and scroll to zoom around the pointer.
-- Moved the wind indicator away from the right-side touch controls and enlarged both time-setting fields for readability.
+- The HUD shows wind below the turn clock and ping above the match clock in online games. Both time-setting fields are wider for readability.
 - English is now the default language. Existing language preferences are preserved.
-- The existing cursor icon stays visible during gameplay and in menus. The footer links to [this fork](https://github.com/wjamaral/worms-js) and the [original repository](https://github.com/Ragna13377/worms-js).
+- The cursor stays visible during gameplay and in menus. The footer shows the current game version and links to these release notes, [this fork](https://github.com/wjamaral/worms-js) and the [original repository](https://github.com/Ragna13377/worms-js).
 
 ## Features
 
 - Destructible terrain.
-- Bazooka and Grenade, with wind, explosions, knockback and fall damage.
+- Bazooka, Grenade and Sheep, with wind, explosions, knockback and fall damage.
 - Worms-style movement, aiming, charging and grenade fuse controls.
 - 1v1, 2v2 and 3v3 teams.
 - Local hot-seat and a Medium bot.

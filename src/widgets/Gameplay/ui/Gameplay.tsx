@@ -69,6 +69,7 @@ export function Gameplay({
 	onExit,
 	initialGame,
 	online,
+	onlinePing,
 	mode = 'pvp',
 	active: sessionActive = true,
 }: {
@@ -79,6 +80,7 @@ export function Gameplay({
 	onExit: () => void;
 	initialGame?: Game;
 	online?: OnlineMatch;
+	onlinePing?: number;
 	mode?: GameMode;
 	active?: boolean;
 }) {
@@ -451,7 +453,14 @@ export function Gameplay({
 			<ReadySignal onReady={onReady} />
 			<WeaponVisuals game={game} presentation={presentation} waterLevel={world.waterLevel} />
 			<DrowningVisuals game={game} waterLevel={world.waterLevel} />
-			<MatchHud game={game} onExit={onExit} playerName={online?.playerName} />
+			<MatchHud
+				game={game}
+				world={world}
+				onExit={onExit}
+				playerName={online?.playerName}
+				showPing={Boolean(online)}
+				ping={onlinePing}
+			/>
 			<WeaponOverlay game={game} controls={controls} online={online} />
 			<PauseMenu
 				online={online}

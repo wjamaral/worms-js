@@ -5,13 +5,16 @@ import {
 	type ClientMessage,
 	isPartyFormat,
 	isSeat,
+	MAX_LOBBY_SNAPSHOT_BYTES,
 	MAX_MESSAGE_BYTES,
 	ONLINE,
 	type OnlineConfig,
+	onlineWorldWidth,
 	parseSignalMessage,
 	ROOM_ID_PATTERN,
 	type RoomCredential,
 	type RoomState,
+	SEATS,
 	type ServerMessage,
 	validChange,
 	validPeerProgress,
@@ -32,7 +35,8 @@ export type LobbyView = {
 	transport?: 'p2p' | 'websocket-fallback';
 };
 export function parseServerMessage(raw: string): ServerMessage | null {
-	if (new TextEncoder().encode(raw).byteLength > 24000) return null;
+	const size = new TextEncoder().encode(raw).byteLength;
+	if (size > 24000) return null;
 	try {
 		const message = JSON.parse(raw);
 		if (!message || typeof message !== 'object') return null;
@@ -42,7 +46,10 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 		}
 		if (
 			message.type !== 'RECOVERY_LOG' &&
-			new TextEncoder().encode(raw).byteLength > MAX_MESSAGE_BYTES
+			size >
+				(message.type === 'ROOM_STATE' || message.type === 'MATCH_PREPARE'
+					? MAX_LOBBY_SNAPSHOT_BYTES
+					: MAX_MESSAGE_BYTES)
 		)
 			return null;
 		switch (message.type) {
@@ -114,21 +121,24 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 					c.seed <= 0xffffffff &&
 					[1, 2, 3].includes(c.roster) &&
 					(c.clock === undefined || isMatchClock(c.clock)) &&
+					(c.classicNames === undefined ||
+						(Array.isArray(c.classicNames) &&
+							c.classicNames.length === 2 &&
+							c.classicNames.every(validPlayerName))) &&
 					(c.party === undefined ||
 						(isPartyFormat(c.party?.format) &&
 							Array.isArray(c.party.seats) &&
 							c.party.seats.length >= 2 &&
-							c.party.seats.length <= 10 &&
+							c.party.seats.length <= SEATS.length &&
 							c.party.seats[0] === 'HOST' &&
 							new Set(c.party.seats).size === c.party.seats.length &&
 							c.party.seats.every(isSeat) &&
 							(c.party.names === undefined ||
-								(c.party.format === 'freeForAll' &&
-									Array.isArray(c.party.names) &&
+								(Array.isArray(c.party.names) &&
 									c.party.names.length === c.party.seats.length &&
 									c.party.names.every(validPlayerName))))) &&
-					c.worldWidth === 1280 &&
-					c.worldHeight === 720 &&
+					c.worldWidth === onlineWorldWidth(c.party?.seats.length) &&
+					c.worldHeight === ONLINE.worldHeight &&
 					(message.recovering === undefined || typeof message.recovering === 'boolean')
 					? message
 					: null;
@@ -184,7 +194,20 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 						(key) => typeof state[key] === 'boolean'
 					) &&
 					Number.isFinite(state.expiresAt) &&
-					(state.clock === undefined || isMatchClock(state.clock))
+					(state.clock === undefined || isMatchClock(state.clock)) &&
+					(state.players === undefined ||
+						(Array.isArray(state.players) &&
+							state.players.length <= (state.party ? SEATS.length : 2) &&
+							state.players.every(
+								(player: unknown) =>
+									player &&
+									typeof player === 'object' &&
+									'seat' in player &&
+									isSeat(player.seat) &&
+									(!('name' in player) || validPlayerName(player.name))
+							) &&
+							new Set(state.players.map((player: { seat: unknown }) => player.seat)).size ===
+								state.players.length))
 					? message
 					: null;
 			}

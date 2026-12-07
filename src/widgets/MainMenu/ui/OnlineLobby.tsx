@@ -4,6 +4,7 @@ import type { PartyFormat } from '../../../entities/Match/model/match';
 import { PLAYER_NAME_LIMIT } from '../../../entities/Worm/model/names';
 import { useI18n } from '../../../shared/i18n';
 import { inviteUrl, type LobbyClient, type LobbyView } from '../../../shared/realtime/client';
+import { SEATS } from '../../../shared/realtime/protocol';
 import { NetworkPing, OnlineStatus } from '../../../shared/ui/OnlineStatus';
 import { CopyInviteButton } from './CopyInviteButton';
 import styles from './MainMenu.module.css';
@@ -42,6 +43,10 @@ export function OnlineLobby({
 	}, [client, roomId, count, party, clock]);
 	const credential = view.credential;
 	const roomClock = view.room?.clock ?? DEFAULT_MATCH_CLOCK;
+	const players = view.room?.players;
+	const ownName = players?.find((player) => player.seat === credential?.seat)?.name;
+	const playerCount = players?.length ?? view.room?.party?.connected;
+	const capacity = view.room?.party ? SEATS.length : 2;
 	useEffect(() => {
 		if (credential)
 			window.history.replaceState(null, '', inviteUrl(window.location.href, credential.roomId));
@@ -68,10 +73,10 @@ export function OnlineLobby({
 					{view.room?.party && view.status === 'connected' && !starting && !view.room.matchStarted
 						? t(view.room.party.format === 'teams' ? 'partyTeams' : 'partyFreeForAll')
 						: t(status)}
-					{view.room?.party && (
+					{playerCount !== undefined && (
 						<span>
 							{' '}
-							· {t('playerCount')} {view.room.party.connected}/10
+							· {t('playerCount')} {playerCount}/{capacity}
 						</span>
 					)}
 				</p>
@@ -87,11 +92,18 @@ export function OnlineLobby({
 					</span>
 				</div>
 			)}
-			{credential && view.room?.party?.format === 'freeForAll' && (
+			{players && players.length > 0 && (
+				<ul className={styles.lobbyPlayers} aria-label={t('playerCount')}>
+					{players.map(({ seat, name }) => (
+						<li key={seat}>{name || `${t('playerName')} ${SEATS.indexOf(seat) + 1}`}</li>
+					))}
+				</ul>
+			)}
+			{credential && view.room && (
 				<label className={styles.playerName}>
 					<span>{t('yourName')}</span>
 					<input
-						value={nameDraft ?? view.room.party.names?.[credential.seat] ?? ''}
+						value={nameDraft ?? ownName ?? ''}
 						maxLength={PLAYER_NAME_LIMIT}
 						disabled={view.status !== 'connected' || starting || view.room.matchStarted}
 						onChange={(event) => {

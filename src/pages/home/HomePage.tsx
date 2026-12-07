@@ -6,13 +6,12 @@ import { Canvas } from '@react-three/fiber';
 import { initializeLanguage, useI18n } from '@shared/i18n';
 import { logicalViewport } from '@shared/lib/viewport';
 import { LoadingScreen } from '@shared/ui/LoadingScreen';
-import { NetworkPing, OnlineStatus } from '@shared/ui/OnlineStatus';
+import { OnlineStatus } from '@shared/ui/OnlineStatus';
 import { createMatchWorld } from '@widgets/Gameplay/model/matchWorld';
 import { deleteSavedGame, restoreSnapshot, type SavedGame } from '@widgets/Gameplay/model/saveGame';
 import { createGame } from '@widgets/Gameplay/model/simulation';
 import cursorArt from '@widgets/MainMenu/assets/cursor.png';
 import { MainMenu } from '@widgets/MainMenu/ui/MainMenu';
-import { WindIndicator } from '@widgets/World/ui/WindIndicator';
 import { WorldScene } from '@widgets/World/ui/WorldScene';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LobbyClient } from '../../shared/realtime/client';
@@ -177,6 +176,7 @@ export const HomePage = () => {
 						initialGame={session.game}
 						mode={session.mode}
 						online={session.online}
+						onlinePing={network.ping}
 						matchConfig={session.game.match.config}
 						statusRef={statusRef}
 						onReady={markReady}
@@ -185,17 +185,7 @@ export const HomePage = () => {
 				</Canvas>
 			)}
 			<output ref={statusRef} data-testid='worm-status' hidden />
-			{session && !exited && (
-				<>
-					<WindIndicator world={session.world} />
-					<LoadingScreen key={generation} ready={sceneReady} />
-				</>
-			)}
-			{session?.online && !exited && (
-				<div style={{ position: 'absolute', top: 12, right: 12, zIndex: 90 }}>
-					<NetworkPing ping={network.ping} framed />
-				</div>
-			)}
+			{session && !exited && <LoadingScreen key={generation} ready={sceneReady} />}
 			{!exited && (onlineError || network.code) && (
 				<OnlineStatus
 					code={onlineError ?? network.code ?? 'connecting'}

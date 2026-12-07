@@ -42,14 +42,18 @@ export function roomState(lobby: Lobby, seats: Seat[]): RoomState {
 	const guestConnected = lobby.party
 		? seats.some((seat) => seat !== 'HOST')
 		: seats.includes('GUEST');
-	const connected = new Set(seats).size;
+	const players = SEATS.filter((seat) => seats.includes(seat)).map((seat) => ({
+		seat,
+		...(lobby.names?.[seat] ? { name: lobby.names[seat] } : {}),
+	}));
 	return {
 		roomId: lobby.roomId,
+		players,
 		...(lobby.party
 			? {
 					party: {
 						format: lobby.party,
-						connected,
+						connected: players.length,
 						...(lobby.party === 'freeForAll' && lobby.names ? { names: lobby.names } : {}),
 					},
 				}

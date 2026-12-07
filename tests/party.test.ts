@@ -9,7 +9,7 @@ import {
 	partyCounts,
 	timeoutResult,
 } from '../src/entities/Match/model/match';
-import { LobbyClient } from '../src/shared/realtime/client';
+import { LobbyClient, parseServerMessage } from '../src/shared/realtime/client';
 import { createOnlineGame, OnlineMatch } from '../src/shared/realtime/onlineMatch';
 import { parseClientMessage, SEATS } from '../src/shared/realtime/protocol';
 import { createMatchWorld } from '../src/widgets/Gameplay/model/matchWorld';
@@ -74,25 +74,46 @@ it('skips eliminated players and draws a free-for-all when top health is tied', 
 	expect(timeoutResult(game.worms, config.party)).toBe('DRAW');
 });
 
-it('reserves ten seats and rejects an eleventh guest in a party room', () => {
-	let lobby: Lobby = {
-		roomId: 'ABC234',
-		hostToken: 'host',
-		expiresAt: 100,
-		party: 'teams' as const,
-	};
-	for (const seat of SEATS.slice(1)) {
-		const reserved = claimGuest(lobby, seat);
-		assert(reserved);
-		lobby = reserved;
-		expect(seatForToken(lobby, seat)).toBe(seat);
+it.each<PartyFormat>(['teams', 'freeForAll'])(
+	'reserves 16 seats and rejects player 17 in %s',
+	(party) => {
+		let lobby: Lobby = {
+			roomId: 'ABC234',
+			hostToken: 'host',
+			expiresAt: 100,
+			party,
+			names: Object.fromEntries(SEATS.map((seat) => [seat, '界'.repeat(20)])),
+		};
+		for (const seat of SEATS.slice(1)) {
+			const reserved = claimGuest(lobby, seat);
+			assert(reserved);
+			lobby = reserved;
+			expect(seatForToken(lobby, seat)).toBe(seat);
+		}
+		expect(claimGuest(lobby, 'overflow')).toBeNull();
+		const state = roomState(lobby, [...SEATS]);
+		expect(state).toMatchObject({
+			ready: true,
+			full: true,
+			party: { connected: 16 },
+		});
+		expect(state.players?.map((player) => player.seat)).toEqual(SEATS);
+		expect(roomState(lobby, ['HOST']).players).toEqual([{ seat: 'HOST', name: '界'.repeat(20) }]);
+		const snapshot = { type: 'ROOM_STATE', state };
+		expect(parseServerMessage(JSON.stringify(snapshot))).toEqual(snapshot);
 	}
-	expect(claimGuest(lobby, 'overflow')).toBeNull();
-	expect(roomState(lobby, [...SEATS])).toMatchObject({
-		ready: true,
-		full: true,
-		party: { connected: 10 },
-	});
+);
+
+it.each<PartyFormat>(['teams', 'freeForAll'])('starts a named 16-player match in %s', (format) => {
+	const names = SEATS.map((_, index) => `${index + 1}`.padEnd(20, '界'));
+	const config = { ...prepareMatch(3, { format, seats: [...SEATS], names }).config, seed: 7 };
+	const message = { type: 'MATCH_PREPARE', config };
+	expect(parseServerMessage(JSON.stringify(message))).toEqual(message);
+	const { game } = createOnlineGame(config);
+	expect(game.missing).toBe(0);
+	const roster = game.match.turnOrder.map((id) => game.worms.find((worm) => worm.id === id));
+	expect(roster.map((worm) => worm?.name)).toEqual(names);
+	if (format === 'freeForAll') expect(new Set(roster.map((worm) => worm?.color)).size).toBe(16);
 });
 
 it('waits for all players, authenticates the current owner, and restores all participants', () => {
@@ -124,8 +145,8 @@ it('waits for all players, authenticates the current owner, and restores all par
 		expect(coordinate(match, seat, initial)).toEqual([]);
 		expect(coordinate(match, seat, prepare)).toEqual([]);
 	}
-	expect(coordinate(match, 'PLAYER10', initial)[0].type).toBe('CHECKPOINT_OK');
-	expect(coordinate(match, 'PLAYER10', prepare)).toEqual([{ type: 'MATCH_GO', matchId }]);
+	expect(coordinate(match, 'PLAYER16', initial)[0].type).toBe('CHECKPOINT_OK');
+	expect(coordinate(match, 'PLAYER16', prepare)).toEqual([{ type: 'MATCH_GO', matchId }]);
 	const input = {
 		type: 'INPUT_PROPOSE' as const,
 		matchId,
@@ -134,13 +155,13 @@ it('waits for all players, authenticates the current owner, and restores all par
 		turnIndex: 0,
 		change: { commands: [] },
 	};
-	expect(() => coordinate(match, 'PLAYER10', input)).toThrow('INPUT_FORBIDDEN');
+	expect(() => coordinate(match, 'PLAYER16', input)).toThrow('INPUT_FORBIDDEN');
 	expect(coordinate(match, 'HOST', input)[0]).toMatchObject({ type: 'INPUT_COMMIT', seat: 'HOST' });
-	const turn = { ...initial, checkpointId: 'turn-1', turnIndex: 1, owner: 'PLAYER10' as const };
+	const turn = { ...initial, checkpointId: 'turn-1', turnIndex: 1, owner: 'PLAYER16' as const };
 	for (const seat of seats) coordinate(match, seat, turn);
-	expect(coordinate(match, 'PLAYER10', { ...input, turnIndex: 1 })[0]).toMatchObject({
+	expect(coordinate(match, 'PLAYER16', { ...input, turnIndex: 1 })[0]).toMatchObject({
 		type: 'INPUT_COMMIT',
-		seat: 'PLAYER10',
+		seat: 'PLAYER16',
 	});
 	beginRecovery(match);
 	const restored = {
@@ -151,11 +172,11 @@ it('waits for all players, authenticates the current owner, and restores all par
 		hash: '12345678',
 		turnIndex: 1,
 		ended: false,
-		owner: 'PLAYER10' as const,
+		owner: 'PLAYER16' as const,
 	};
 	for (const seat of seats.slice(0, -1)) expect(coordinate(match, seat, restored)).toEqual([]);
-	expect(coordinate(match, 'PLAYER10', restored)[0].type).toBe('RECOVERY_GO');
-	expect(match.owner).toBe('PLAYER10');
+	expect(coordinate(match, 'PLAYER16', restored)[0].type).toBe('RECOVERY_GO');
+	expect(match.owner).toBe('PLAYER16');
 });
 
 it('maps the invited seats onto separate deterministic characters even when a seat was vacated', () => {

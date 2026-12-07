@@ -329,9 +329,10 @@ export class GameRoom extends DurableObject<Env> {
 				return;
 			}
 			if (parsed.type === 'SET_PLAYER_NAME') {
-				if (lobby.party !== 'freeForAll' || lobby.matchStarted) return;
+				if (lobby.matchStarted) return;
 				lobby.names ??= {};
 				const name = normalizePlayerName(parsed.name);
+				if ((lobby.names[seat] ?? '') === name) return;
 				if (name) lobby.names[seat] = name;
 				else delete lobby.names[seat];
 				await this.ctx.storage.put('lobby', lobby);
@@ -384,12 +385,15 @@ export class GameRoom extends DurableObject<Env> {
 					? {
 							format: lobby.party,
 							seats: roster,
-							...(lobby.party === 'freeForAll' && lobby.names
+							...(lobby.names
 								? { names: roster.map((player) => lobby.names?.[player] ?? '') }
 								: {}),
 						}
 					: undefined;
 				const match = prepareMatch(lobby.roster ?? 3, party, lobby.clock);
+				if (!party && lobby.names) {
+					match.config.classicNames = [lobby.names.HOST ?? '', lobby.names.GUEST ?? ''];
+				}
 				lobby.matchStarted = true;
 				lobby.expiresAt = Date.now() + ROOM_LIFETIME_MS;
 				await this.ctx.storage.put({ lobby, match });

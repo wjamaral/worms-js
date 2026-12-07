@@ -30,7 +30,11 @@ export function createOnlineGame(config: OnlineConfig) {
 					party: config.party.format,
 					playerNames: config.party.names,
 				}
-			: { RED: config.roster, BLUE: config.roster }),
+			: {
+					RED: config.roster,
+					BLUE: config.roster,
+					teamNames: { RED: config.classicNames?.[0], BLUE: config.classicNames?.[1] },
+				}),
 		mode: { type: 'online' as const },
 		clock: config.clock,
 	};
