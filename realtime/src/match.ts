@@ -48,11 +48,16 @@ function matchSeats(match: Coordinator): Seat[] {
 function latestTick(match: Coordinator) {
 	return Math.max(...matchSeats(match).map((seat) => match.ticks[seat] ?? 0));
 }
-export function prepareMatch(roster: number, party?: PartyRoster, clock?: MatchClock): Coordinator {
+export function prepareMatch(
+	roster: number,
+	party?: PartyRoster,
+	clock?: MatchClock,
+	seed = crypto.getRandomValues(new Uint32Array(1))[0]
+): Coordinator {
 	return {
 		config: {
 			matchId: crypto.randomUUID(),
-			seed: crypto.getRandomValues(new Uint32Array(1))[0],
+			seed,
 			roster,
 			worldWidth: onlineWorldWidth(party?.seats.length),
 			...(party ? { party } : {}),

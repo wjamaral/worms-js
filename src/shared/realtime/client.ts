@@ -355,7 +355,13 @@ export class LobbyClient {
 			throw new Error('INVALID_RESPONSE');
 		return data;
 	}
-	private async enter(roomId?: string, roster = 3, party?: PartyFormat, clock?: MatchClock) {
+	private async enter(
+		roomId?: string,
+		roster = 3,
+		party?: PartyFormat,
+		clock?: MatchClock,
+		seed?: number
+	) {
 		if (this.view.status === 'connecting') return;
 		this.disconnect();
 		this.terminal = false;
@@ -369,6 +375,7 @@ export class LobbyClient {
 			if (roomId && !ROOM_ID_PATTERN.test(roomId)) throw new Error('INVALID_ROOM_ID');
 			const params = new URLSearchParams({ roster: String(roster) });
 			if (party) params.set('party', party);
+			if (seed !== undefined) params.set('seed', String(seed));
 			if (clock) {
 				params.set('matchSeconds', String(clock.matchSeconds));
 				params.set('turnSeconds', String(clock.turnSeconds));
@@ -391,8 +398,8 @@ export class LobbyClient {
 				});
 		}
 	}
-	createRoom(roster = 3, party?: PartyFormat, clock?: MatchClock) {
-		return this.enter(undefined, roster, party, clock);
+	createRoom(roster = 3, party?: PartyFormat, clock?: MatchClock, seed?: number) {
+		return this.enter(undefined, roster, party, clock, seed);
 	}
 	joinRoom(roomId: string) {
 		return this.enter(roomId.trim().toUpperCase());

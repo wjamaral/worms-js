@@ -8,6 +8,7 @@ import {
 } from '../../../entities/Match/model/clock';
 import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
 import type { PartyFormat } from '../../../entities/Match/model/match';
+import { parseTerrainSeed } from '../../../entities/Terrain/model/seed';
 import { PLAYER_NAME_LIMIT } from '../../../entities/Worm/model/names';
 import { useI18n } from '../../../shared/i18n';
 import type { TranslationKey } from '../../../shared/i18n/translations';
@@ -40,7 +41,8 @@ export function MainMenu({
 		mode: 'pvp' | 'bot',
 		party?: PartyFormat,
 		playerNames?: string[],
-		clock?: MatchClock
+		clock?: MatchClock,
+		seed?: number
 	) => Promise<void>;
 	onLoad: (save: SavedGame) => void;
 	onlineClient: LobbyClient;
@@ -49,6 +51,8 @@ export function MainMenu({
 	const [screen, setScreen] = useState<'home' | 'setup' | 'controls' | 'about' | 'lobby'>('home');
 	const [inviteRoom, setInviteRoom] = useState<string>();
 	const [count, setCount] = useState(3);
+	const [seedInput, setSeedInput] = useState('');
+	const seed = seedInput.trim() ? parseTerrainSeed(seedInput.trim()) : undefined;
 	const [matchMinutes, setMatchMinutes] = useState(String(DEFAULT_MATCH_CLOCK.matchSeconds / 60));
 	const [turnSeconds, setTurnSeconds] = useState(String(DEFAULT_MATCH_CLOCK.turnSeconds));
 	const clock = useMemo(
@@ -60,7 +64,7 @@ export function MainMenu({
 	const [playerNames, setPlayerNames] = useState<Record<number, string>>({});
 	const [lobbyRoster, setLobbyRoster] = useState<number>();
 	const [selectedMode, setSelectedMode] = useState<'pvp' | 'bot' | 'lobby'>('pvp');
-	const validClock = selectedMode === 'bot' || isMatchClock(clock);
+	const validClock = isMatchClock(clock);
 	const [saved, setSaved] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<TranslationKey>();
@@ -135,7 +139,7 @@ export function MainMenu({
 		}
 	};
 	const start = async () => {
-		if (busy || !validClock) return;
+		if (busy || !validClock || seed === null) return;
 		if (selectedMode === 'lobby') {
 			navigate('lobby');
 			return;
@@ -151,7 +155,8 @@ export function MainMenu({
 				format === 'freeForAll'
 					? Array.from({ length: players }, (_, index) => playerNames[index] ?? '')
 					: undefined,
-				selectedMode === 'pvp' ? clock : undefined
+				clock,
+				seed
 			);
 		} catch {
 			setError('startError');
@@ -291,6 +296,7 @@ export function MainMenu({
 								count={count}
 								party={party}
 								clock={clock}
+								seed={seed ?? undefined}
 								roomId={inviteRoom}
 								onLeave={() => navigate('home')}
 							/>
@@ -301,7 +307,7 @@ export function MainMenu({
 										<legend>{t('mode')}</legend>
 										<div className={styles.options}>
 											{(['pvp', 'bot', 'lobby'] as const).map((mode) => (
-												<label key={mode} className={styles.option}>
+												<label key={mode} className={`${styles.option} ${styles.modeOption}`}>
 													<input
 														type='radio'
 														name='mode'
@@ -321,24 +327,21 @@ export function MainMenu({
 									</fieldset>
 									<fieldset className={styles.fieldset}>
 										<legend>{t('roster')}</legend>
-										{selectedMode !== 'bot' && (
-											<label className={styles.setupSelect}>
-												{t('partyFormat')}
-												<select
-													value={party ?? ''}
-													onChange={(event) => {
-														const value = event.target.value;
-														setParty(
-															value === 'teams' || value === 'freeForAll' ? value : undefined
-														);
-													}}
-												>
-													<option value=''>{t('classicFormat')}</option>
-													<option value='teams'>{t('partyTeams')}</option>
-													<option value='freeForAll'>{t('partyFreeForAll')}</option>
-												</select>
-											</label>
-										)}
+										<label className={styles.setupSelect}>
+											{t('partyFormat')}
+											<select
+												disabled={selectedMode === 'bot'}
+												value={selectedMode === 'bot' ? '' : (party ?? '')}
+												onChange={(event) => {
+													const value = event.target.value;
+													setParty(value === 'teams' || value === 'freeForAll' ? value : undefined);
+												}}
+											>
+												<option value=''>{t('classicFormat')}</option>
+												<option value='teams'>{t('partyTeams')}</option>
+												<option value='freeForAll'>{t('partyFreeForAll')}</option>
+											</select>
+										</label>
 										{party && selectedMode === 'pvp' && (
 											<label className={styles.setupSelect}>
 												{t('playerCount')}
@@ -399,42 +402,67 @@ export function MainMenu({
 												))}
 										</div>
 									</fieldset>
-									{selectedMode !== 'bot' && (
-										<fieldset className={styles.fieldset}>
-											<legend>{t('roomClock')}</legend>
-											<div className={styles.clockFields}>
-												<label className={styles.playerName}>
-													<span>{t('matchMinutes')}</span>
-													<input
-														type='number'
-														min={MATCH_CLOCK_LIMITS.matchMinutes.min}
-														max={MATCH_CLOCK_LIMITS.matchMinutes.max}
-														step={1}
-														value={matchMinutes}
-														onChange={(event) => setMatchMinutes(event.currentTarget.value)}
-													/>
-												</label>
-												<label className={styles.playerName}>
-													<span>{t('turnSeconds')}</span>
-													<input
-														type='number'
-														min={MATCH_CLOCK_LIMITS.turnSeconds.min}
-														max={MATCH_CLOCK_LIMITS.turnSeconds.max}
-														step={1}
-														value={turnSeconds}
-														onChange={(event) => setTurnSeconds(event.currentTarget.value)}
-													/>
-												</label>
-												{!isMatchClock(clock) && <p role='alert'>{t('invalidRoomClock')}</p>}
-											</div>
-										</fieldset>
-									)}
+									<fieldset className={styles.fieldset}>
+										<legend>{t('terrain')}</legend>
+										<div className={styles.clockFields}>
+											<label className={`${styles.setupSelect} ${styles.terrainModeSelect}`}>
+												{t('terrainMode')}
+												<select name='terrainMode'>
+													<option value='pangea'>Pangea</option>
+												</select>
+											</label>
+											<label className={`${styles.playerName} ${styles.seedField}`}>
+												<span>SEED</span>
+												<input
+													inputMode='numeric'
+													placeholder={t('randomSeed')}
+													value={seedInput}
+													aria-invalid={seed === null}
+													aria-describedby={seed === null ? 'terrain-seed-error' : undefined}
+													onChange={(event) => setSeedInput(event.currentTarget.value)}
+												/>
+											</label>
+											{seed === null && (
+												<p id='terrain-seed-error' role='alert'>
+													{t('invalidTerrainSeed')}
+												</p>
+											)}
+										</div>
+									</fieldset>
+									<fieldset className={styles.fieldset}>
+										<legend>{t('roomClock')}</legend>
+										<div className={styles.clockFields}>
+											<label className={styles.playerName}>
+												<span>{t('matchMinutes')}</span>
+												<input
+													type='number'
+													min={MATCH_CLOCK_LIMITS.matchMinutes.min}
+													max={MATCH_CLOCK_LIMITS.matchMinutes.max}
+													step={1}
+													value={matchMinutes}
+													onChange={(event) => setMatchMinutes(event.currentTarget.value)}
+												/>
+											</label>
+											<label className={styles.playerName}>
+												<span>{t('turnSeconds')}</span>
+												<input
+													type='number'
+													min={MATCH_CLOCK_LIMITS.turnSeconds.min}
+													max={MATCH_CLOCK_LIMITS.turnSeconds.max}
+													step={1}
+													value={turnSeconds}
+													onChange={(event) => setTurnSeconds(event.currentTarget.value)}
+												/>
+											</label>
+											{!validClock && <p role='alert'>{t('invalidRoomClock')}</p>}
+										</div>
+									</fieldset>
 								</div>
 								<div className={styles.startRow}>
 									<button
 										type='button'
 										className={styles.primary}
-										disabled={busy || !validClock}
+										disabled={busy || !validClock || seed === null}
 										onClick={() => void start()}
 									>
 										{t(selectedMode === 'lobby' ? 'createRoom' : busy ? 'starting' : 'start')}

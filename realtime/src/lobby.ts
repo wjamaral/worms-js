@@ -18,6 +18,7 @@ export type Lobby = {
 	players?: Partial<Record<Seat, string>>;
 	roster?: number;
 	clock?: MatchClock;
+	seed?: number;
 	matchStarted?: boolean;
 };
 export function isExpired(lobby: Lobby, now = Date.now()) {

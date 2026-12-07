@@ -16,6 +16,7 @@ export function OnlineLobby({
 	count,
 	party,
 	clock,
+	seed,
 }: {
 	roomId?: string;
 	onLeave: () => void;
@@ -23,6 +24,7 @@ export function OnlineLobby({
 	count: number;
 	party?: PartyFormat;
 	clock: MatchClock;
+	seed?: number;
 }) {
 	const { t } = useI18n();
 	const [view, setView] = useState<LobbyView>(client.snapshot);
@@ -37,10 +39,10 @@ export function OnlineLobby({
 		const timer = setTimeout(() => {
 			if (client.snapshot.status !== 'idle') return;
 			if (roomId) void client.joinRoom(roomId);
-			else void client.createRoom(count, party, clock);
+			else void client.createRoom(count, party, clock, seed);
 		}, 0);
 		return () => clearTimeout(timer);
-	}, [client, roomId, count, party, clock]);
+	}, [client, roomId, count, party, clock, seed]);
 	const credential = view.credential;
 	const roomClock = view.room?.clock ?? DEFAULT_MATCH_CLOCK;
 	const players = view.room?.players;
@@ -158,7 +160,7 @@ export function OnlineLobby({
 							? client.reconnect()
 							: roomId
 								? void client.joinRoom(roomId)
-								: void client.createRoom(count, party, clock)
+								: void client.createRoom(count, party, clock, seed)
 					}
 					busy={view.status === 'connecting'}
 					onExit={onLeave}

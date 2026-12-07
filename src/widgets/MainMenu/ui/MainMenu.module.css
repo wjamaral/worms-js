@@ -244,6 +244,38 @@
 	margin: 0;
 	min-width: 0;
 }
+.setupPanel {
+	--setup-section-size: calc(16 * var(--ui-unit));
+	--setup-field-size: calc(14 * var(--ui-unit));
+	--setup-control-size: calc(16 * var(--ui-unit));
+	--setup-caption-size: calc(12 * var(--ui-unit));
+}
+.setupPanel .setupBody {
+	font-family: Arial, Helvetica, sans-serif;
+	font-size: var(--setup-field-size);
+	line-height: 1.4;
+}
+.setupPanel .fieldset legend {
+	font-size: var(--setup-section-size);
+}
+.setupPanel .option strong {
+	font-size: var(--setup-field-size);
+}
+.setupPanel :is(.playerName input, .setupSelect select) {
+	font-size: var(--setup-control-size);
+}
+.setupPanel .option small,
+.setupPanel .count em,
+.setupPanel .clockFields p {
+	font-size: var(--setup-caption-size);
+}
+.setupPanel .count {
+	font-size: calc(22 * var(--ui-unit));
+	line-height: 1.2;
+}
+.setupPanel .setupSelect select:disabled {
+	opacity: 0.65;
+}
 .lobbyBody :where(p) {
 	margin: 0;
 }
@@ -363,6 +395,11 @@
 	text-align: center;
 }
 
+.clockFields .seedField input {
+	flex-basis: calc(10ch + 22px);
+	width: calc(10ch + 22px);
+}
+
 .playerNames {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(230 * var(--ui-unit))), 1fr));
@@ -406,12 +443,19 @@
 	font: inherit;
 }
 
+.setupSelect.terrainModeSelect {
+	margin-bottom: 0;
+}
+
+.terrainModeSelect select {
+	min-height: 44px;
+}
+
 .clockFields input {
 	flex: 0 0 84px;
 	width: 84px;
 	min-height: 44px;
 	padding-inline: 10px;
-	font-size: 20px;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
 	text-align: center;
@@ -442,6 +486,11 @@
 		transform 0.18s,
 		outline-color 0.18s,
 		color 0.18s;
+}
+.option.modeOption {
+	height: auto;
+	min-height: clamp(56px, 10dvh, calc(80 * var(--ui-unit)));
+	padding-block: calc(8 * var(--ui-unit));
 }
 .option:has(input:checked) {
 	outline-color: #ffd478;

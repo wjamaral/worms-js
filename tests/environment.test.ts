@@ -38,14 +38,14 @@ test('4K-wide worlds retain at most three world units between wave vertices', ()
 		assert.ok(width / waveSegments(width) <= 3);
 });
 
-test('island ends leave open water well before both world bounds', () => {
+test('island shores start after a five percent margin on each side', () => {
 	for (const seed of [0, 1, 42, 13377, 0xffffffff]) {
 		const terrain = new TerrainModel(1800, 600, seed);
 		for (const col of [0, 90, 1799, 1709]) {
 			assert.equal(terrain.heightAt(terrain.left + col + 0.5), null);
 		}
-		assert.ok(terrain.initialSurface[270] < terrain.height * 0.25);
-		assert.ok(terrain.initialSurface[1529] < terrain.height * 0.25);
+		for (const col of [91, 1708]) assert.ok(terrain.initialSurface[col] > 0);
+		for (const col of [180, 1619]) assert.ok(terrain.initialSurface[col] < terrain.height * 0.25);
 		assert.ok(terrain.heightAt(0) !== null);
 	}
 });

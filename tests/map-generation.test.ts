@@ -1,7 +1,23 @@
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { prepareMatch } from '../realtime/src/match';
+import { parseTerrainSeed } from '../src/entities/Terrain/model/seed';
+import { createOnlineGame } from '../src/shared/realtime/onlineMatch';
 import { createMatchWorld } from '../src/widgets/Gameplay/model/matchWorld';
+
+it('honors explicit online seeds, including zero, and rejects values outside the seed range', () => {
+	for (const seed of [0, 42, 0xffffffff]) {
+		expect(parseTerrainSeed(String(seed))).toBe(seed);
+		const { config } = prepareMatch(1, undefined, undefined, seed);
+		expect(config.seed).toBe(seed);
+		const { world } = createOnlineGame(config);
+		const local = createMatchWorld(1280 / 2.25, 720, seed, { RED: 1, BLUE: 1 });
+		const digest = (cells: Uint8Array) => createHash('sha256').update(cells).digest('hex');
+		expect(digest(world.terrain.exportCells())).toBe(digest(local.terrain.exportCells()));
+	}
+	for (const invalid of ['', '-1', '1.5', '1e2', '4294967296'])
+		expect(parseTerrainSeed(invalid)).toBeNull();
+});
 
 it('different online rooms receive fresh seeds and distinct terrain while peers share one map', () => {
 	const rooms = Array.from({ length: 8 }, () => prepareMatch(1).config);

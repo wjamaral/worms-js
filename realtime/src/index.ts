@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_MATCH_CLOCK, isMatchClock } from '../../src/entities/Match/model/clock';
+import { parseTerrainSeed } from '../../src/entities/Terrain/model/seed';
 import { normalizePlayerName } from '../../src/entities/Worm/model/names';
 import {
 	isPartyFormat,
@@ -70,6 +71,10 @@ function roomClock(params: URLSearchParams) {
 	};
 	return isMatchClock(clock) ? clock : null;
 }
+function roomSeed(params: URLSearchParams) {
+	const value = params.get('seed');
+	return value === null ? undefined : parseTerrainSeed(value);
+}
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const origin = request.headers.get('Origin');
@@ -89,11 +94,14 @@ export default {
 		} else if (url.pathname === '/rooms' && request.method === 'POST') {
 			const clock = roomClock(url.searchParams);
 			if (clock === null) return error('INVALID_CLOCK', 400);
+			const seed = roomSeed(url.searchParams);
+			if (seed === null) return error('INVALID_SEED', 400);
 			response = error('ROOM_ID_COLLISION', 503);
 			for (let attempt = 0; attempt < 5; attempt++) {
 				const roomId = randomRoomId();
 				const createUrl = new URL(`https://room/${roomId}/create`);
 				createUrl.searchParams.set('roster', roster);
+				if (seed !== undefined) createUrl.searchParams.set('seed', String(seed));
 				if (party) createUrl.searchParams.set('party', party);
 				if (clock) {
 					createUrl.searchParams.set('matchSeconds', String(clock.matchSeconds));
@@ -217,6 +225,8 @@ export class GameRoom extends DurableObject<Env> {
 				const party = url.searchParams.get('party');
 				const clock = roomClock(url.searchParams);
 				if (clock === null) return error('INVALID_CLOCK', 400);
+				const seed = roomSeed(url.searchParams);
+				if (seed === null) return error('INVALID_SEED', 400);
 				lobby = {
 					roomId,
 					hostToken: randomToken(),
@@ -224,6 +234,7 @@ export class GameRoom extends DurableObject<Env> {
 					roster: Number(url.searchParams.get('roster') ?? 3),
 					...(isPartyFormat(party) ? { party } : {}),
 					...(clock ? { clock } : {}),
+					...(seed === undefined ? {} : { seed }),
 				};
 				await this.ctx.storage.put('lobby', lobby);
 				await this.ctx.storage.setAlarm(lobby.expiresAt);
@@ -390,7 +401,7 @@ export class GameRoom extends DurableObject<Env> {
 								: {}),
 						}
 					: undefined;
-				const match = prepareMatch(lobby.roster ?? 3, party, lobby.clock);
+				const match = prepareMatch(lobby.roster ?? 3, party, lobby.clock, lobby.seed);
 				if (!party && lobby.names) {
 					match.config.classicNames = [lobby.names.HOST ?? '', lobby.names.GUEST ?? ''];
 				}

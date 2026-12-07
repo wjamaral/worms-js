@@ -104,7 +104,8 @@ export const HomePage = () => {
 			mode: 'pvp' | 'bot',
 			party?: PartyFormat,
 			playerNames?: string[],
-			clock?: MatchClock
+			clock?: MatchClock,
+			seed = crypto.getRandomValues(new Uint32Array(1))[0]
 		) => {
 			const config: MatchConfig = {
 				clock,
@@ -112,7 +113,6 @@ export const HomePage = () => {
 				mode:
 					mode === 'bot' ? { type: 'bot', humanTeam: 'RED', botTeam: 'BLUE' } : { type: 'hotseat' },
 			};
-			const seed = crypto.getRandomValues(new Uint32Array(1))[0];
 			const viewport = logicalViewport(window.innerWidth, window.innerHeight);
 			const world = createMatchWorld(
 				Math.max(viewport.width, 576),
