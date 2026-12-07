@@ -56,3 +56,5 @@ certificates
 # Local browser QA artifacts
 /output/playwright/
 /.playwright-cli/
+AGENTS.md
+CLAUDE.md
