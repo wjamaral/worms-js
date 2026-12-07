@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { version } from '../../../../package.json';
+import packageInfo from '../../../../package.json';
 import {
 	DEFAULT_MATCH_CLOCK,
 	isMatchClock,
@@ -21,6 +21,7 @@ import { keepMenuPointerUnlocked } from '../model/releasePointerLock';
 import styles from './MainMenu.module.css';
 import { OnlineLobby } from './OnlineLobby';
 
+const { version } = packageInfo;
 const menuArt = { newGame: newGameArt, load: loadArt, controls: controlsArt, about: aboutArt };
 function CardArt({ kind }: { kind: keyof typeof menuArt }) {
 	return (
