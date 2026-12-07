@@ -11,6 +11,14 @@ Original project from https://github.com/Ragna13377/worms-js
 
 ## Release notes
 
+### v0.3.0
+
+- Pick from three terrain modes. Pangea has higher ground and narrower ocean margins. Continents adds large landmasses rising from the sea or suspended in the air. Continents & Islands adds smaller landmasses that can overlap the continents at different heights.
+- Enter a seed when creating a match to reproduce the same terrain and starting positions with the same map size and roster.
+- Worms from either team can start on either side of the map, with safe spacing and clearance above water.
+- Flooding starts after 30% of the match. The water rises from 25% to 55% of the map height by the time the clock runs out, drowning worms it reaches.
+- Set the match and turn lengths against the bot. The new-game screen keeps the Classic format visible in bot mode and uses consistent typography for settings.
+
 ### v0.2.0
 
 - Play with up to 16 players online or 10 on the same device, in two different new modes: 2 teams or Free for all.
@@ -22,7 +30,6 @@ Original project from https://github.com/Ragna13377/worms-js
 
 ## Planned Features
 - More weapons
-- Complex terrain (new chunks of land, islands, etc)
 - Bot difficult selection
 - Sounds
 
