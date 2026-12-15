@@ -111,7 +111,7 @@ export default {
 				if (party) createUrl.searchParams.set('party', party);
 				const worms = url.searchParams.get('wormsPerTeam');
 				if (worms !== null) {
-					if (party !== 'teams' || !validWormCount(Number(worms)))
+					if (!isPartyFormat(party) || !validWormCount(Number(worms), party))
 						return error('INVALID_WORMS_PER_TEAM', 400);
 					createUrl.searchParams.set('wormsPerTeam', worms);
 				}
@@ -252,7 +252,7 @@ export class GameRoom extends DurableObject<Env> {
 					expiresAt: Date.now() + ROOM_LIFETIME_MS,
 					roster: Number(url.searchParams.get('roster') ?? 3),
 					...(isPartyFormat(party) ? { party } : {}),
-					...(party === 'teams' && url.searchParams.has('wormsPerTeam')
+					...(party && url.searchParams.has('wormsPerTeam')
 						? { wormsPerTeam: Number(url.searchParams.get('wormsPerTeam')) }
 						: {}),
 					...(clock ? { clock } : {}),

@@ -127,6 +127,10 @@ export function advanceMatchClock(game: Game, dt: number) {
 	match.phaseTime += dt;
 	if (match.turnState === 'TURN_END') {
 		if (finishMatch(game)) return;
+		if (match.config.ffaPlayers && match.playerCursors) {
+			const players = match.config.ffaPlayers;
+			match.playerCursors[match.turnCursor % players] = Math.floor(match.turnCursor / players);
+		}
 		const cursor = nextLivingCursor(match, game.worms);
 		if (cursor === null) {
 			finishMatch(game);

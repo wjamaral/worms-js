@@ -130,7 +130,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 					(c.party === undefined ||
 						(isPartyFormat(c.party?.format) &&
 							(c.party.wormsPerTeam === undefined ||
-								(c.party.format === 'teams' && validWormCount(c.party.wormsPerTeam))) &&
+								validWormCount(c.party.wormsPerTeam, c.party.format)) &&
 							Array.isArray(c.party.seats) &&
 							c.party.seats.length >= 2 &&
 							c.party.seats.length <= SEATS.length &&
@@ -199,7 +199,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 					) &&
 					Number.isFinite(state.expiresAt) &&
 					(state.party?.wormsPerTeam === undefined ||
-						(state.party.format === 'teams' && validWormCount(state.party.wormsPerTeam))) &&
+						validWormCount(state.party.wormsPerTeam, state.party.format)) &&
 					(state.clock === undefined || isMatchClock(state.clock)) &&
 					(state.players === undefined ||
 						(Array.isArray(state.players) &&
@@ -383,8 +383,7 @@ export class LobbyClient {
 			if (roomId && !ROOM_ID_PATTERN.test(roomId)) throw new Error('INVALID_ROOM_ID');
 			const params = new URLSearchParams({ roster: String(roster) });
 			if (party) params.set('party', party);
-			if (party === 'teams' && wormsPerTeam !== undefined)
-				params.set('wormsPerTeam', String(wormsPerTeam));
+			if (party && wormsPerTeam !== undefined) params.set('wormsPerTeam', String(wormsPerTeam));
 			if (seed !== undefined) params.set('seed', String(seed));
 			if (terrainMode && terrainMode !== 'pangea') params.set('terrainMode', terrainMode);
 			if (clock) {

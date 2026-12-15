@@ -12,16 +12,18 @@ export function matchWorldWidth(worms: number) {
 	return 1792 + Math.max(0, worms - 4) * 256;
 }
 export const MAX_PARTY_PLAYERS = 16;
+export const MAX_WORMS_PER_PLAYER = 4;
 export const MAX_WORMS_PER_TEAM = 8;
-export function validWormCount(value: unknown): value is number {
+export function validWormCount(value: unknown, format?: PartyFormat): value is number {
 	return (
 		typeof value === 'number' &&
 		Number.isInteger(value) &&
 		value >= 1 &&
-		value <= MAX_WORMS_PER_TEAM
+		value <= (format === 'freeForAll' ? MAX_WORMS_PER_PLAYER : MAX_WORMS_PER_TEAM)
 	);
 }
 export function teamLimit(format?: PartyFormat) {
+	if (format === 'freeForAll') return (MAX_PARTY_PLAYERS * MAX_WORMS_PER_PLAYER) / 2;
 	return format ? MAX_PARTY_PLAYERS / 2 : 3;
 }
 export function partyCounts(players: number, wormsPerTeam?: number): TeamCounts {
@@ -34,7 +36,23 @@ export function partyCounts(players: number, wormsPerTeam?: number): TeamCounts 
 		BLUE: wormsPerTeam ?? Math.floor(players / 2),
 	};
 }
+// In free-for-all each player has a private roster. RED and BLUE only interleave spawn slots.
+export function partyConfig(format: PartyFormat, players: number, size?: number): MatchConfig {
+	const counts = partyCounts(players, format === 'teams' ? size : undefined);
+	if (format === 'teams')
+		return { ...counts, party: format, rotationPlayers: size ? players : undefined };
+	if (size !== undefined && !validWormCount(size, format))
+		throw new RangeError('Invalid worms per player');
+	const total = players * (size ?? 1);
+	return {
+		party: format,
+		RED: Math.ceil(total / 2),
+		BLUE: Math.floor(total / 2),
+		...(total > players ? { ffaPlayers: players } : {}),
+	};
+}
 export type MatchConfig = TeamCounts & {
+	ffaPlayers?: number;
 	party?: PartyFormat;
 	rotationPlayers?: number;
 	clock?: MatchClock;
@@ -84,6 +102,7 @@ export function createMatch(worms: Worm[], config: MatchConfig = { RED: 3, BLUE:
 	const order = turnOrder(worms);
 	return {
 		config: {
+			...(config.ffaPlayers ? { ffaPlayers: config.ffaPlayers } : {}),
 			...(config.party ? { party: config.party } : {}),
 			...(config.party === 'teams' && config.rotationPlayers
 				? { rotationPlayers: config.rotationPlayers, playerNames: config.playerNames }
@@ -102,6 +121,7 @@ export function createMatch(worms: Worm[], config: MatchConfig = { RED: 3, BLUE:
 			BLUE: worms.filter((w) => w.team === 'BLUE').map((w) => w.id),
 		},
 		turnOrder: order,
+		...(config.ffaPlayers ? { playerCursors: Array<number>(config.ffaPlayers).fill(-1) } : {}),
 		turnCursor: 0,
 		/** Last used roster slot per team; casualties never grant consecutive team turns. */
 		teamTurnCursor: {
@@ -124,6 +144,8 @@ export type MatchState = ReturnType<typeof createMatch>;
 /** Each team cycles through its players independently of casualties and worm order. */
 export function turnPlayerIndex(match: MatchState) {
 	const { config, turnIndex } = match;
+	if (config.ffaPlayers)
+		return match.turnOrder.indexOf(match.activeWormId ?? '') % config.ffaPlayers;
 	if (!config.rotationPlayers) return match.turnOrder.indexOf(match.activeWormId ?? '');
 	const side = turnIndex % 2;
 	const players = Math.floor((config.rotationPlayers + 1 - side) / 2);
@@ -141,9 +163,20 @@ export function teamCurrentHp(worms: Worm[], team: Team) {
 export function teamMaxHp(match: MatchState, team: Team) {
 	return match.initialRoster[team].length * 100;
 }
+function standings(worms: Worm[]) {
+	const scores = new Map<number | string, { id: string; hp: number }>();
+	for (const worm of worms) {
+		if (!worm.alive) continue;
+		const owner = worm.playerIndex ?? worm.id;
+		const score = scores.get(owner) ?? { id: worm.id, hp: 0 };
+		score.hp += worm.hp;
+		scores.set(owner, score);
+	}
+	return [...scores.values()];
+}
 export function matchResult(worms: Worm[], party?: PartyFormat): MatchResult {
 	if (party === 'freeForAll') {
-		const alive = worms.filter((worm) => worm.alive);
+		const alive = standings(worms);
 		return alive.length > 1 ? null : ((alive[0]?.id as MatchResult) ?? 'DRAW');
 	}
 	const red = livingTeamWorms(worms, 'RED').length,
@@ -152,7 +185,7 @@ export function matchResult(worms: Worm[], party?: PartyFormat): MatchResult {
 }
 export function timeoutResult(worms: Worm[], party?: PartyFormat): Exclude<MatchResult, null> {
 	if (party === 'freeForAll') {
-		const living = worms.filter((worm) => worm.alive).sort((a, b) => b.hp - a.hp);
+		const living = standings(worms).sort((a, b) => b.hp - a.hp);
 		return living[0] && living[0].hp !== living[1]?.hp
 			? (living[0].id as Exclude<MatchResult, null>)
 			: 'DRAW';
@@ -162,6 +195,20 @@ export function timeoutResult(worms: Worm[], party?: PartyFormat): Exclude<Match
 	return red === blue ? 'DRAW' : red > blue ? 'RED' : 'BLUE';
 }
 export function nextLivingCursor(match: MatchState, worms: Worm[], start = match.turnCursor + 1) {
+	const players = match.config.ffaPlayers;
+	if (players && match.playerCursors) {
+		const living = new Set(worms.filter((w) => w.alive).map((w) => w.id));
+		const slots = match.turnOrder.length / players;
+		for (let offset = 0; offset < players; offset++) {
+			const player = (start + offset) % players;
+			const last: number = match.playerCursors[player];
+			for (let step = 1; step <= slots; step++) {
+				const index = player + ((last + step) % slots) * players;
+				if (living.has(match.turnOrder[index])) return index;
+			}
+		}
+		return null;
+	}
 	if (match.config.party === 'freeForAll') {
 		for (let offset = 0; offset < match.turnOrder.length; offset++) {
 			const index = (start + offset) % match.turnOrder.length;

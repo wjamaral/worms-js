@@ -83,7 +83,11 @@ export function OnlineLobby({
 					{view.room?.party?.wormsPerTeam !== undefined && (
 						<>
 							{' '}
-							· {t('teamRotation')} · {t('wormsPerTeam')} {view.room.party.wormsPerTeam}
+							·{' '}
+							{view.room.party.format === 'freeForAll'
+								? t('wormsPerPlayer')
+								: `${t('teamRotation')} · ${t('wormsPerTeam')}`}{' '}
+							{view.room.party.wormsPerTeam}
 						</>
 					)}
 					{playerCount !== undefined && (

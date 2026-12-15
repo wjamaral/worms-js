@@ -8,6 +8,7 @@ import {
 	type PartyFormat,
 	partyCounts,
 	timeoutResult,
+	turnPlayerIndex,
 } from '../src/entities/Match/model/match';
 import { LobbyClient, parseServerMessage } from '../src/shared/realtime/client';
 import { createOnlineGame, OnlineMatch } from '../src/shared/realtime/onlineMatch';
@@ -240,4 +241,41 @@ it('maps the invited seats onto separate deterministic characters even when a se
 		expect(client.owner).toBe('PLAYER10');
 		client.dispose();
 	}
+});
+it.each([1, 2, 3, 4])('assigns %i worms per player online', (wormsPerTeam) => {
+	const seats = SEATS.slice(0, 3);
+	const { config } = prepareMatch(3, { format: 'freeForAll', seats, wormsPerTeam }, undefined, 7);
+	const { game } = createOnlineGame(config);
+	const { match, worms } = game;
+	expect(worms).toHaveLength(3 * wormsPerTeam);
+	const ordered = match.turnOrder.map((id) => {
+		const worm = worms.find((w) => w.id === id);
+		assert.ok(worm);
+		return worm;
+	});
+	for (const [i, w] of ordered.entries()) {
+		match.activeWormId = w.id;
+		expect(turnPlayerIndex(match)).toBe(i % 3);
+		expect(w.color).toBe(ordered[i % 3].color);
+	}
+	if (wormsPerTeam === 1) return;
+	ordered[1].alive = false;
+	expect(nextLivingCursor(match, worms)).toBe(4);
+	for (const [i, w] of ordered.entries()) {
+		w.alive = i === 0 || i === 3 || i === 2;
+		w.hp = i === 2 ? 100 : 60;
+	}
+	expect(timeoutResult(worms, 'freeForAll')).toBe(ordered[0].id);
+	ordered[2].alive = false;
+	expect(matchResult(worms, 'freeForAll')).toBe(ordered[0].id);
+});
+it('spawns four worms for each of sixteen players', () => {
+	const { config } = prepareMatch(
+		3,
+		{ format: 'freeForAll', seats: [...SEATS], wormsPerTeam: 4 },
+		undefined,
+		7
+	);
+	const { game } = createOnlineGame(config);
+	expect(game.worms).toHaveLength(64);
 });

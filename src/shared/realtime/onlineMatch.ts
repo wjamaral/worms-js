@@ -1,4 +1,4 @@
-import { partyCounts, turnPlayerIndex } from '../../entities/Match/model/match';
+import { partyConfig, turnPlayerIndex } from '../../entities/Match/model/match';
 import { WORLD_WIDTH_FACTOR } from '../../entities/World/model/world';
 import { WORM } from '../../entities/Worm/model/config';
 import { createMatchWorld } from '../../widgets/Gameplay/model/matchWorld';
@@ -27,8 +27,7 @@ export function createOnlineGame(config: OnlineConfig) {
 	const counts = {
 		...(config.party
 			? {
-					...partyCounts(config.party.seats.length, config.party.wormsPerTeam),
-					rotationPlayers: config.party.wormsPerTeam ? config.party.seats.length : undefined,
+					...partyConfig(config.party.format, config.party.seats.length, config.party.wormsPerTeam),
 					party: config.party.format,
 					playerNames: config.party.names,
 				}
@@ -194,7 +193,7 @@ export class OnlineMatch {
 	get playerName() {
 		const { party, game } = this.simulation;
 		if (!party) return undefined;
-		if (party.wormsPerTeam)
+		if (party.format === 'teams' && party.wormsPerTeam)
 			return (
 				party.names?.[party.seats.indexOf(this.seat)] || `P${party.seats.indexOf(this.seat) + 1}`
 			);

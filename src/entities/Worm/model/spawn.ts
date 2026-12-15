@@ -1,4 +1,4 @@
-import { MAX_PARTY_PLAYERS, matchWorldWidth, type PartyFormat } from '../../Match/model/match';
+import { matchWorldWidth, type PartyFormat, teamLimit } from '../../Match/model/match';
 import { seededRandom } from '../../Terrain/model/terrain';
 import type { GameWorld } from '../../World/model/world';
 import { SPAWN, WORM } from './config';
@@ -14,7 +14,7 @@ export function spawnWorms(
 	party?: PartyFormat
 ) {
 	for (const count of Object.values(counts))
-		if (!Number.isInteger(count) || count < 1 || count > (party ? MAX_PARTY_PLAYERS / 2 : 3))
+		if (!Number.isInteger(count) || count < 1 || count > teamLimit(party))
 			throw new RangeError('Invalid team size for this match format');
 	const worms: Worm[] = [];
 	let bestLayout: Worm[] = [];
@@ -55,7 +55,7 @@ export function spawnWorms(
 		}
 		const number = worms.filter((worm) => worm.team === team).length + 1;
 		const worm = createWorm(`${team}-${number}`, team, x, y);
-		worm.name = names[worms.length];
+		worm.name = names[worms.length % names.length];
 		worms.push(worm);
 	};
 	// Early placements can leave too little room for the rest of the roster.
