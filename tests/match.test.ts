@@ -136,7 +136,7 @@ test('next living search skips consecutive dead slots and bounds an empty roster
 	assert.equal(nextLivingCursor(match, worms), null);
 	assert.equal(matchResult(worms), 'DRAW');
 });
-test('shot creation immediately locks every control and consumes the turn even on a miss', () => {
+test('a shot allows retreat jumps but locks weapons and consumes the turn even on a miss', () => {
 	const world = createWorld(800, 600, 13377),
 		game = createControlledGame(world, { RED: 1, BLUE: 1 });
 	game.weapon.aimAngle = Math.PI / 2;
@@ -145,7 +145,6 @@ test('shot creation immediately locks every control and consumes the turn even o
 	assert.equal(game.match.turnState, 'FIRING');
 	assert.equal(canControlWorm(game), false);
 	const owner = game.worms[0],
-		position = { ...owner.position },
 		aim = game.weapon.aimAngle;
 	advanceGame(
 		game,
@@ -157,7 +156,7 @@ test('shot creation immediately locks every control and consumes the turn even o
 		},
 		WORM.fixedStep
 	);
-	assert.deepEqual(owner.position, position);
+	assert.equal(owner.jumpType, 'forward');
 	assert.equal(game.weapon.aimAngle, aim);
 	assert.equal(game.weapon.selectedWeapon, 'bazooka');
 	assert.equal(game.weapon.grenadeFuse, 3);

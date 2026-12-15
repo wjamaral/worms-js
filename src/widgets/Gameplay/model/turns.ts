@@ -16,6 +16,19 @@ export function canControlWorm(game: Game) {
 		canControl(game.match) && game.worms.some((w) => w.id === game.match.activeWormId && w.alive)
 	);
 }
+export function canRetreat(game: Game) {
+	const { match } = game;
+	return (
+		(match.turnState === 'FIRING' || match.turnState === 'SETTLING') &&
+		match.matchTimeRemaining > 0 &&
+		(match.retreatTicks ?? 0) > 0 &&
+		game.worms.some((w) => w.id === match.activeWormId && w.alive)
+	);
+}
+export function startRetreat(game: Game) {
+	game.match.retreatTicks = Math.round(MATCH.retreatSeconds / WORM.fixedStep);
+	game.inputNeedsNeutral = false;
+}
 export function canDetonateSheep(game: Game) {
 	const projectile = game.projectiles[0];
 	return (
@@ -77,7 +90,7 @@ export function leaveControl(game: Game, state: 'FIRING' | 'SETTLING') {
 	game.match.turnState = state;
 	game.match.phaseTime = 0;
 	game.match.settleStableTime = 0;
-	game.inputNeedsNeutral = true;
+	game.inputNeedsNeutral = !canRetreat(game);
 	game.pendingCommands.length = 0;
 	game.weaponNotice = null;
 	game.turnMarker = false;
@@ -131,6 +144,7 @@ export function advanceMatchClock(game: Game, dt: number) {
 		else if (previousTeam) game.teamWeapons[previousTeam] = game.weapon.selectedWeapon;
 		match.turnCursor = cursor;
 		match.turnIndex++;
+		match.retreatTicks = null;
 		const nextTeam = game.worms.find((w) => w.id === match.turnOrder[cursor])?.team;
 		if (nextTeam) match.teamTurnCursor[nextTeam] = cursor;
 		if (game.playerWeapons)
@@ -175,6 +189,8 @@ export function advanceMatchResolution(game: Game, dt: number) {
 		(!canControlWorm(game) || matchResult(game.worms, game.match.config.party) !== null)
 	)
 		leaveControl(game, 'SETTLING');
+	if (canRetreat(game)) return;
+	if (game.match.retreatTicks) game.match.retreatTicks = 0;
 	if (game.match.turnState !== 'SETTLING') return;
 	const result = game.lastShotResult;
 	const observationComplete =

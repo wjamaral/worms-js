@@ -8,7 +8,7 @@ import { WEAPON_SHORTCUTS } from '../../../entities/Weapon/model/weapon';
 import type { OnlineMatch } from '../../../shared/realtime/onlineMatch';
 import type { GameplayControls } from '../model/controls';
 import type { Game } from '../model/simulation';
-import { canControlWorm, canDetonateSheep, canPrepareTurn } from '../model/turns';
+import { canControlWorm, canDetonateSheep, canPrepareTurn, canRetreat } from '../model/turns';
 import styles from './TouchControls.module.css';
 
 function PressButton({
@@ -83,6 +83,7 @@ export function TouchControls({
 		hidden: false,
 		weapon: game.weapon.selectedWeapon,
 		detonating: false,
+		retreating: false,
 		fuse: 3,
 	});
 	const snapshot = useRef(state);
@@ -102,6 +103,7 @@ export function TouchControls({
 			game.match.turnState === 'MATCH_END';
 		const available = !hidden && (online ? online.canSubmit : !isBotTurn(game));
 		const enabled = available && (canControlWorm(game) || canPrepareTurn(game));
+		const retreating = available && canRetreat(game);
 		const detonating = available && canDetonateSheep(game);
 		const weapon = game.weapon.selectedWeapon;
 		const fuse =
@@ -111,13 +113,14 @@ export function TouchControls({
 		const previous = snapshot.current;
 		if (
 			previous.enabled === enabled &&
+			previous.retreating === retreating &&
 			previous.hidden === hidden &&
 			previous.weapon === weapon &&
 			previous.fuse === fuse &&
 			previous.detonating === detonating
 		)
 			return;
-		const next = { enabled, hidden, weapon, fuse, detonating };
+		const next = { enabled, hidden, weapon, fuse, detonating, retreating };
 		snapshot.current = next;
 		setState(next);
 		if (!enabled || (weapon !== 'sheep' && weapon !== 'grenade'))
@@ -166,14 +169,14 @@ export function TouchControls({
 							code='ArrowLeft'
 							text='←'
 							label={t('moveLeft')}
-							enabled={enabled}
+							enabled={enabled || state.retreating}
 							controls={controls}
 						/>
 						<PressButton
 							code='ArrowRight'
 							text='→'
 							label={t('moveRight')}
-							enabled={enabled}
+							enabled={enabled || state.retreating}
 							controls={controls}
 						/>
 					</div>
@@ -230,14 +233,14 @@ export function TouchControls({
 							code='Enter'
 							text='↗'
 							label={t('jump')}
-							enabled={enabled}
+							enabled={enabled || state.retreating}
 							controls={controls}
 						/>
 						<PressButton
 							code='Backspace'
 							text='⇈'
 							label={t('highJump')}
-							enabled={enabled}
+							enabled={enabled || state.retreating}
 							controls={controls}
 						/>
 						<PressButton

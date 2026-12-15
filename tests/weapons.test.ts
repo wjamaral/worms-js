@@ -31,6 +31,7 @@ import {
 	cancelGameInput,
 	type GameInput,
 } from '../src/widgets/Gameplay/model/simulation';
+import { canOpenWeaponMenu, canRetreat } from '../src/widgets/Gameplay/model/turns';
 import { createControlledGame as createGame } from './gameFixture';
 
 const dt = WORM.fixedStep;
@@ -669,6 +670,7 @@ for (const [code, kind] of [
 		for (let i = 0; i < 55; i++) advanceGame(game, world, idle, dt);
 		assert.equal(target.hp, 70);
 		assert.equal(game.weapon.melee, null);
+		assert.ok(canRetreat(game));
 		assert.notEqual(game.match.turnState, 'FIRING');
 	});
 }
@@ -704,4 +706,33 @@ test('Baseball Bat respects aim, facing, range and intervening terrain', () => {
 	);
 	assert.ok(others[0].velocity.x > 0);
 	assert.equal(others[0].velocity.y, 0);
+});
+
+test('retreat allows exactly 180 movement steps, survives impact and pauses with the game', () => {
+	const world = flatWorld(),
+		game = createGame(world);
+	const owner = activeWorm(game);
+	assert.ok(owner);
+	owner.position = { x: 0, y: 7 };
+	for (const other of game.worms) if (other !== owner) other.position.x = -300;
+	advanceGame(game, world, { ...idle, commands: ['grenade', 'chargeStart', 'fire'] }, dt);
+	assert.equal(game.match.retreatTicks, 180);
+	assert.ok(canRetreat(game));
+	assert.equal(canOpenWeaponMenu(game), false);
+	game.projectiles.length = 0;
+	const walk = { ...idle, moveDirection: 1 as const };
+	advanceGame(game, world, walk, dt);
+	assert.equal(game.match.turnState, 'SETTLING');
+	game.paused = true;
+	advanceGame(game, world, walk, 0.1);
+	game.paused = false;
+	for (let i = 1; i < 179; i++) advanceGame(game, world, walk, dt);
+	assert.ok(canRetreat(game));
+	advanceGame(game, world, walk, dt);
+	assert.equal(canRetreat(game), false);
+	assert.equal(game.match.retreatTicks, 0);
+	assert.ok(Math.abs(owner.position.x - 3 * WORM.walkSpeed) < 1e-6);
+	const end = owner.position.x;
+	advanceGame(game, world, walk, dt);
+	assert.equal(owner.position.x, end);
 });

@@ -35,7 +35,7 @@ import {
 	createGame,
 	followCamera,
 } from '../model/simulation';
-import { canControlWorm, canDetonateSheep, canPrepareTurn } from '../model/turns';
+import { canControlWorm, canDetonateSheep, canPrepareTurn, canRetreat } from '../model/turns';
 import { DrowningVisuals } from './DrowningVisuals';
 import { MatchHud } from './MatchHud';
 import { PauseMenu } from './PauseMenu';
@@ -47,7 +47,11 @@ import { WeaponVisuals } from './WeaponVisuals';
 function controlsEnabled(game: Game, online: OnlineMatch | undefined, blocked: boolean) {
 	return online
 		? online.canSubmit && !online.menuOpen && !blocked
-		: !isBotTurn(game) && (canControlWorm(game) || canPrepareTurn(game) || canDetonateSheep(game));
+		: !isBotTurn(game) &&
+				(canControlWorm(game) ||
+					canPrepareTurn(game) ||
+					canRetreat(game) ||
+					canDetonateSheep(game));
 }
 
 function ReadySignal({ onReady }: { onReady: () => void }) {
@@ -350,7 +354,13 @@ export function Gameplay({
 			},
 			{ worms: game.worms, health: game.healthFeedback }
 		);
-		if (game.match.turnState === 'SETTLING') {
+		if (
+			canRetreat(game) &&
+			active &&
+			(active.velocity.x || active.jumpType || (!shot && !game.lastShotResult))
+		) {
+			target = active.position;
+		} else if (game.match.turnState === 'SETTLING') {
 			const affected = aftermathWorm(game, aftermathId.current);
 			if (affected) {
 				aftermathId.current = affected.id;

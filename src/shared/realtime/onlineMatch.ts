@@ -7,6 +7,7 @@ import {
 	canControlWorm,
 	canDetonateSheep,
 	canPrepareTurn,
+	canRetreat,
 } from '../../widgets/Gameplay/model/turns';
 import type { LobbyClient } from './client';
 import { InputTimeline } from './inputTimeline';
@@ -54,7 +55,13 @@ function assignedSeat(simulation: ReturnType<typeof createOnlineGame>) {
 }
 function ownerOf(simulation: ReturnType<typeof createOnlineGame>): Seat | null {
 	const { game } = simulation;
-	if (!canControlWorm(game) && !canPrepareTurn(game) && !canDetonateSheep(game)) return null;
+	if (
+		!canControlWorm(game) &&
+		!canRetreat(game) &&
+		!canPrepareTurn(game) &&
+		!canDetonateSheep(game)
+	)
+		return null;
 	if (simulation.party) return assignedSeat(simulation) ?? null;
 	const worm = game.worms.find((candidate) => candidate.id === game.match.activeWormId);
 	return worm?.team === 'RED' ? 'HOST' : worm?.team === 'BLUE' ? 'GUEST' : null;

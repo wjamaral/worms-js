@@ -39,9 +39,11 @@ import {
 	canControlWorm,
 	canDetonateSheep,
 	canPrepareTurn,
+	canRetreat,
 	canStartCharge,
 	leaveControl,
 	startPreparedTurn,
+	startRetreat,
 } from './turns';
 
 export type ShotResult = {
@@ -142,7 +144,7 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 	) {
 		startPreparedTurn(game, true);
 	}
-	if (canControlWorm(game)) game.pendingCommands.push(...input.commands);
+	if (canControlWorm(game) || canRetreat(game)) game.pendingCommands.push(...input.commands);
 	else if (canDetonateSheep(game)) {
 		if (input.commands.includes('chargeStart')) game.pendingCommands.push('chargeStart');
 	} else game.pendingCommands.length = 0;
@@ -166,16 +168,27 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 		const botInput = botController(game).consume(game, world);
 		const stepInput = isBotTurn(game) ? botInput : input;
 		if (isBotTurn(game)) game.pendingCommands = [...botInput.commands];
-		if (!controllable) game.pendingCommands.length = 0;
+		const retreating = canRetreat(game);
+		if (!controllable && !retreating) game.pendingCommands.length = 0;
 		if (!stepInput.moveDirection && !stepInput.aimDirection) game.inputNeedsNeutral = false;
 		const intentions: WormInput = {
 			...NO_INPUT,
-			moveDirection: controllable && !game.inputNeedsNeutral ? stepInput.moveDirection : 0,
+			moveDirection:
+				(controllable || retreating) && !game.inputNeedsNeutral ? stepInput.moveDirection : 0,
 		};
 		if (controllable && !game.inputNeedsNeutral)
 			updateAim(game.weapon, stepInput.aimDirection ?? 0, WORM.fixedStep);
 		for (const command of [...game.pendingCommands]) {
-			if (!canControlWorm(game)) break;
+			if (!canControlWorm(game)) {
+				if (!retreating) break;
+				if (
+					command !== 'forwardJump' &&
+					command !== 'highJump' &&
+					command !== 'moveLeft' &&
+					command !== 'moveRight'
+				)
+					continue;
+			}
 			const shooter = activeWorm(game);
 			if (command === 'aimUp' || command === 'aimDown') {
 				if (!stepInput.aimDirection)
@@ -271,8 +284,11 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 				cancelCharge(game.weapon);
 			}
 		}
+		const wasMelee = !!game.weapon.melee;
 		if (game.weapon.melee)
 			game.weapon.melee = stepMelee(game.weapon.melee, game.worms, world, WORM.fixedStep);
+		if ((controllable || wasMelee) && game.match.turnState === 'FIRING' && !game.weapon.melee)
+			startRetreat(game);
 		advanceExplosionEffects(game.explosions, WORM.fixedStep);
 		for (const p of game.projectiles) {
 			stepProjectile(p, world, game.worms, WORM.fixedStep, game.explosions.queue, triggerSheep);
@@ -290,7 +306,9 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 			stepWorm(
 				worm,
 				world,
-				canControlWorm(game) && worm.id === game.match.activeWormId && !chargingThisStep
+				(canControlWorm(game) || retreating) &&
+					worm.id === game.match.activeWormId &&
+					!chargingThisStep
 					? intentions
 					: NO_INPUT,
 				WORM.fixedStep,
@@ -309,6 +327,7 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 			)
 				killWorm(worm, 'death');
 		}
+		if (retreating && game.match.retreatTicks) game.match.retreatTicks--;
 		advanceMatchResolution(game, WORM.fixedStep);
 		game.time += WORM.fixedStep;
 		game.accumulator = Math.max(0, game.accumulator - WORM.fixedStep);

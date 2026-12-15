@@ -13,6 +13,7 @@ import {
 	teamMaxHp,
 	turnPlayerIndex,
 } from '../../../entities/Match/model/match';
+import { WORM } from '../../../entities/Worm/model/config';
 import { matchOutro, rankedTeams, teamDisplayedHp } from '../model/matchPresentation';
 import type { Game } from '../model/simulation';
 import styles from './MatchHud.module.css';
@@ -66,10 +67,12 @@ export function MatchHud({
 		const timer = element.querySelector<HTMLOutputElement>('[data-turn-timer]');
 		const playerColor = active?.color ?? TEAM_COLORS[active?.team ?? 'BLUE'];
 		if (timer) {
-			timer.textContent = String(Math.ceil(match.turnTimeRemaining));
+			const seconds =
+				match.retreatTicks == null ? match.turnTimeRemaining : match.retreatTicks * WORM.fixedStep;
+			timer.textContent = String(Math.ceil(seconds));
 			timer.style.borderColor = playerColor;
 			timer.style.color =
-				match.turnTimeRemaining <= 5 ? '#ff5050' : match.turnState === 'CONTROL' ? '#fff' : '#999';
+				seconds <= 5 ? '#ff5050' : match.turnState === 'CONTROL' ? '#fff' : '#999';
 		}
 		const clock = element.querySelector<HTMLOutputElement>('[data-match-timer]');
 		const remaining = Math.ceil(match.matchTimeRemaining);
