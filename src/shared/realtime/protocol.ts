@@ -1,5 +1,5 @@
 import { MATCH_CLOCK_LIMITS, type MatchClock } from '../../entities/Match/model/clock';
-import type { PartyFormat } from '../../entities/Match/model/match';
+import { matchWorldWidth, type PartyFormat } from '../../entities/Match/model/match';
 import type { TerrainMode } from '../../entities/Terrain/model/terrainMode';
 import { PLAYER_NAME_LIMIT } from '../../entities/Worm/model/names';
 
@@ -138,8 +138,6 @@ export function parsePeerMessage(raw: string): { type: 'PING_PEER'; value: strin
 }
 
 export const ONLINE = {
-	worldWidth: 1280,
-	largeWorldWidth: 2304,
 	worldHeight: 720,
 	inputDelay: 2,
 	progressMs: 100,
@@ -197,10 +195,14 @@ export type InputChange = {
 	aimDirection?: -1 | 0 | 1;
 	commands: OnlineCommand[];
 };
-export function onlineWorldWidth(players = 2, wormsPerTeam?: number) {
-	return (wormsPerTeam === undefined ? players : wormsPerTeam * 2) > 10
-		? ONLINE.largeWorldWidth
-		: ONLINE.worldWidth;
+export function onlineWorldWidth(roster: number, party?: PartyRoster) {
+	return matchWorldWidth(
+		party
+			? party.wormsPerTeam === undefined
+				? party.seats.length
+				: party.wormsPerTeam * 2
+			: roster * 2
+	);
 }
 
 export type OnlineConfig = {

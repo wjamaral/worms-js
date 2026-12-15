@@ -44,7 +44,7 @@ try {
 		matchId = config.matchId;
 	assert.deepEqual((await guest.wait('MATCH_PREPARE')).config, config);
 	assert.equal(config.roster, 2);
-	assert.equal(config.worldWidth, 1280);
+	assert.equal(config.worldWidth, 1792);
 	assert.equal(config.worldHeight, 720);
 	assert.ok(
 		(await host.wait('ROOM_STATE', (m) => m.state.matchStarted)).state.expiresAt >= original

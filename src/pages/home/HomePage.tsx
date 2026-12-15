@@ -125,7 +125,7 @@ export const HomePage = () => {
 			};
 			const viewport = logicalViewport(window.innerWidth, window.innerHeight);
 			const world = createMatchWorld(
-				Math.max(viewport.width, 576),
+				Math.max(viewport.width, 576) * 1.25,
 				Math.max(viewport.height, 480),
 				seed,
 				config,

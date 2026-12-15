@@ -42,6 +42,8 @@ export const SPAWN = {
 	edgeMargin: 32,
 	waterMargin: 35,
 	teammateDistance: 48,
+	minRosterDistance: 128,
+	maxRosterDistance: 240,
 	opponentDistance: 140,
 	maxSlope: Math.PI / 7,
 } as const;

@@ -141,7 +141,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 								(Array.isArray(c.party.names) &&
 									c.party.names.length === c.party.seats.length &&
 									c.party.names.every(validPlayerName))))) &&
-					c.worldWidth === onlineWorldWidth(c.party?.seats.length, c.party?.wormsPerTeam) &&
+					c.worldWidth === onlineWorldWidth(c.roster, c.party) &&
 					c.worldHeight === ONLINE.worldHeight &&
 					(message.recovering === undefined || typeof message.recovering === 'boolean')
 					? message

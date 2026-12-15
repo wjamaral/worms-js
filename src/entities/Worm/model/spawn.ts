@@ -1,4 +1,4 @@
-import { MAX_PARTY_PLAYERS, type PartyFormat } from '../../Match/model/match';
+import { MAX_PARTY_PLAYERS, matchWorldWidth, type PartyFormat } from '../../Match/model/match';
 import { seededRandom } from '../../Terrain/model/terrain';
 import type { GameWorld } from '../../World/model/world';
 import { SPAWN, WORM } from './config';
@@ -23,13 +23,23 @@ export function spawnWorms(
 	const random = seededRandom(world.seed ^ 0x5702);
 	const margin = SPAWN.edgeMargin + WORM.radius;
 	const span = Math.max(0, world.width - margin * 2);
+	// Leave room for water and slopes. Keep compact legacy worlds playable.
+	const compact = world.width < matchWorldWidth(total);
+	const distance = compact
+		? SPAWN.teammateDistance
+		: Math.max(
+				SPAWN.minRosterDistance,
+				Math.min(SPAWN.maxRosterDistance, Math.floor(world.width / (2.25 * total)))
+			);
+	const opponentDistance =
+		party === 'freeForAll' || (party && compact)
+			? distance
+			: Math.max(distance, SPAWN.opponentDistance);
 	const trySpawn = (team: Team, x: number) => {
 		if (
 			!span ||
 			worms.some(
-				(worm) =>
-					Math.abs(worm.position.x - x) <
-					(party || worm.team === team ? SPAWN.teammateDistance : SPAWN.opponentDistance)
+				(worm) => Math.abs(worm.position.x - x) < (worm.team === team ? distance : opponentDistance)
 			)
 		)
 			return;

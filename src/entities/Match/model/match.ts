@@ -7,6 +7,10 @@ export type MatchMode =
 	| { type: 'online' }
 	| { type: 'bot'; humanTeam: Team; botTeam: Team };
 export type PartyFormat = 'teams' | 'freeForAll';
+/** Logical map width, independent of the number of people sharing each team. */
+export function matchWorldWidth(worms: number) {
+	return 1792 + Math.max(0, worms - 4) * 256;
+}
 export const MAX_PARTY_PLAYERS = 16;
 export const MAX_WORMS_PER_TEAM = 8;
 export function validWormCount(value: unknown): value is number {

@@ -80,7 +80,7 @@ it('adds traversable islands without removing any of the continents', () => {
 		expect(supportsWorm).toBe(true);
 		islands++;
 	}
-	expect(islands).toBe(3);
+	expect(islands).toBe(4);
 	expect(overlaps).toBe(true);
 	expect(digest(createOnlineGame(config).world.terrain.exportCells())).toBe(digest(fullMap));
 });

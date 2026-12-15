@@ -35,7 +35,7 @@ describe('match coordinator', () => {
 	it('generates unique configuration and waits for both readiness acknowledgements', () => {
 		const m = playing(),
 			other = prepareMatch(1);
-		expect(m.config).toMatchObject({ roster: 2, worldWidth: 1280, worldHeight: 720 });
+		expect(m.config).toMatchObject({ roster: 2, worldWidth: 1792, worldHeight: 720 });
 		expect(m.config.matchId).not.toBe(other.config.matchId);
 		expect(Number.isInteger(m.config.seed)).toBe(true);
 	});
