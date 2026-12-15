@@ -1,10 +1,13 @@
-import { WEAPON_ORDER, WEAPON_SHORTCUTS, type WeaponType } from '@entities/Weapon/model/weapon';
+import { WEAPON_SHORTCUTS, type WeaponType } from '@entities/Weapon/model/weapon';
 import { Html } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useI18n } from '@shared/i18n';
 import { viewportScale } from '@shared/lib/viewport';
+import baseballBat from '@src/assets/props/Weapon Icons/baseball.1.png';
 import bazooka from '@src/assets/props/Weapon Icons/bazooka.1.png';
+import firePunch from '@src/assets/props/Weapon Icons/firepnch.1.png';
 import grenade from '@src/assets/props/Weapon Icons/grenade.1.png';
+import sheep from '@src/assets/props/Weapon Icons/sheep.1.png';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OnlineMatch } from '../../../shared/realtime/onlineMatch';
 import type { GameplayControls } from '../model/controls';
@@ -13,9 +16,11 @@ import { canOpenWeaponMenu, startPreparedTurn } from '../model/turns';
 import { MenuCursor } from './MenuCursor';
 import styles from './WeaponOverlay.module.css';
 
+const icons = { bazooka, grenade, sheep, firePunch, baseballBat };
+const rows = Object.values(WEAPON_SHORTCUTS);
 const CELL = 28,
 	WIDTH = 60,
-	HEIGHT = CELL * WEAPON_ORDER.length + 18;
+	HEIGHT = CELL * rows.length + 18;
 export function WeaponOverlay({
 	game,
 	controls,
@@ -56,10 +61,13 @@ export function WeaponOverlay({
 	useEffect(() => {
 		const canvas = gl.domElement;
 		const scale = () => viewportScale(window.innerWidth, window.innerHeight);
+		const hovered = () => {
+			return rows[Math.floor(cursor.current.y / (CELL * scale()))];
+		};
 		const paint = () => {
 			const c = cursor.current;
 			setCursorPosition({ ...c });
-			const weapon = WEAPON_ORDER[Math.floor(c.y / (CELL * scale()))];
+			const weapon = hovered();
 			if (weapon) setHover(weapon);
 		};
 		const toggle = (e: MouseEvent) => {
@@ -110,7 +118,7 @@ export function WeaponOverlay({
 				return;
 			e.preventDefault();
 			e.stopImmediatePropagation();
-			const weapon = WEAPON_ORDER[Math.floor(cursor.current.y / (CELL * scale()))];
+			const weapon = hovered();
 			if (weapon) select(weapon);
 		};
 		const key = (e: KeyboardEvent) => {
@@ -122,16 +130,12 @@ export function WeaponOverlay({
 			const weapon = WEAPON_SHORTCUTS[e.code as keyof typeof WEAPON_SHORTCUTS];
 			if (weapon) select(weapon);
 			else if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
-				const row = Math.min(
-					WEAPON_ORDER.length - 1,
-					Math.floor(cursor.current.y / (CELL * scale()))
-				);
-				const next =
-					(row + (e.code === 'ArrowDown' ? 1 : -1) + WEAPON_ORDER.length) % WEAPON_ORDER.length;
+				const row = Math.min(rows.length - 1, Math.floor(cursor.current.y / (CELL * scale())));
+				const next = (row + (e.code === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
 				cursor.current.y = (next + 0.5) * CELL * scale();
 				paint();
 			} else if (e.code === 'Enter') {
-				const current = WEAPON_ORDER[Math.floor(cursor.current.y / (CELL * scale()))];
+				const current = hovered();
 				if (current) select(current);
 			}
 			e.preventDefault();
@@ -209,19 +213,8 @@ export function WeaponOverlay({
 							aria-label={t(weapon)}
 							onClick={() => select(weapon)}
 						>
-							{weapon === 'sheep' ? (
-								<span className={styles.sheepIcon} aria-hidden='true'>
-									🐑
-								</span>
-							) : (
-								// biome-ignore lint/performance/noImgElement: Bundled icon shown at native size.
-								<img
-									src={(weapon === 'bazooka' ? bazooka : grenade).src}
-									width={28}
-									height={28}
-									alt=''
-								/>
-							)}
+							{/* biome-ignore lint/performance/noImgElement: Bundled icon shown at native size. */}
+							<img src={icons[weapon].src} width={28} height={28} alt='' />
 						</button>
 					</div>
 				))}

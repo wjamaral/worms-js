@@ -12,6 +12,7 @@ import {
 	stepProjectile,
 } from '../../../entities/Projectile/model/projectile';
 import { WEAPON } from '../../../entities/Weapon/model/config';
+import { startMelee, stepMelee } from '../../../entities/Weapon/model/melee';
 import {
 	cancelCharge,
 	createWeaponState,
@@ -91,7 +92,10 @@ export function createGame(world: GameWorld, counts?: MatchConfig) {
 		teamWeapons: { RED: 'bazooka' as WeaponType, BLUE: 'bazooka' as WeaponType },
 		...(counts?.party ? { playerWeapons: {} as Partial<Record<string, WeaponType>> } : {}),
 		weaponNotice: null as
-			| (({ weapon: 'grenade' | 'sheep'; fuse: number } | { weapon: 'bazooka'; fuse?: never }) & {
+			| ((
+					| { weapon: 'grenade' | 'sheep'; fuse: number }
+					| { weapon: 'bazooka' | 'firePunch' | 'baseballBat'; fuse?: never }
+			  ) & {
 					until: number;
 			  })
 			| null,
@@ -178,7 +182,11 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 					updateAim(game.weapon, command === 'aimUp' ? 1 : -1, WORM.fixedStep);
 			} else if (command === 'cancelCharge') cancelCharge(game.weapon);
 			else if (command === 'chargeStart') {
-				if (shooter && canStartCharge(game) && game.weapon.selectedWeapon === 'sheep') {
+				const kind = game.weapon.selectedWeapon;
+				if (shooter && canStartCharge(game) && (kind === 'baseballBat' || kind === 'firePunch')) {
+					game.weapon.melee = startMelee(shooter, kind, game.weapon.aimAngle);
+					leaveControl(game, 'FIRING');
+				} else if (shooter && canStartCharge(game) && game.weapon.selectedWeapon === 'sheep') {
 					game.projectiles.push(launchProjectile(game.nextProjectileId++, shooter, game.weapon));
 					leaveControl(game, 'FIRING');
 				} else if (shooter && canStartCharge(game)) {
@@ -200,6 +208,8 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 				command === 'bazooka' ||
 				command === 'grenade' ||
 				command === 'sheep' ||
+				command === 'firePunch' ||
+				command === 'baseballBat' ||
 				command === 'switchWeapon'
 			) {
 				cancelCharge(game.weapon);
@@ -261,6 +271,8 @@ export function advanceGame(game: Game, world: GameWorld, input: GameInput, elap
 				cancelCharge(game.weapon);
 			}
 		}
+		if (game.weapon.melee)
+			game.weapon.melee = stepMelee(game.weapon.melee, game.worms, world, WORM.fixedStep);
 		advanceExplosionEffects(game.explosions, WORM.fixedStep);
 		for (const p of game.projectiles) {
 			stepProjectile(p, world, game.worms, WORM.fixedStep, game.explosions.queue, triggerSheep);

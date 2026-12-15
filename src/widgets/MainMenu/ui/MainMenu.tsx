@@ -183,7 +183,7 @@ export function MainMenu({
 		['Backspace', 'highJump'],
 		['Backspace × 2', 'backflip'],
 		['Space', 'shoot'],
-		['F1 / F2 / F5', 'weapons'],
+		['F1 / F2 / F4 / F5 / F7', 'weapons'],
 		['Q', 'switchWeapon'],
 		['1–5', 'fuse'],
 		['1–5', 'sheepFuse'],

@@ -49,6 +49,7 @@ export function canStartCharge(game: Game) {
 /** Gameplay resolution only; visual particles are deliberately excluded. */
 export function isWorldSettled(game: Game) {
 	return (
+		!game.weapon.melee &&
 		!game.projectiles.length &&
 		!game.explosions.queue.length &&
 		game.worms.every((w) =>
@@ -167,7 +168,8 @@ export function advanceMatchClock(game: Game, dt: number) {
 	}
 }
 export function advanceMatchResolution(game: Game, dt: number) {
-	if (game.match.turnState === 'FIRING' && !game.projectiles.length) leaveControl(game, 'SETTLING');
+	if (game.match.turnState === 'FIRING' && !game.weapon.melee && !game.projectiles.length)
+		leaveControl(game, 'SETTLING');
 	if (
 		game.match.turnState === 'CONTROL' &&
 		(!canControlWorm(game) || matchResult(game.worms, game.match.config.party) !== null)

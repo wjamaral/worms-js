@@ -21,6 +21,10 @@ it.each([false, true])(
 			advanceGame(game, world, idle, WORM.fixedStep);
 		};
 		choose(['grenade', 'switchWeapon', 'switchWeapon']);
+		expect(game.weapon.selectedWeapon).toBe('firePunch');
+		choose(['switchWeapon']);
+		expect(game.weapon.selectedWeapon).toBe('baseballBat');
+		choose(['switchWeapon']);
 		expect(game.weapon.selectedWeapon).toBe('bazooka');
 		next();
 		expect(game.match.activeWormId).toBe('BLUE-1');

@@ -120,7 +120,7 @@ export function TouchControls({
 		const next = { enabled, hidden, weapon, fuse, detonating };
 		snapshot.current = next;
 		setState(next);
-		if (!enabled || weapon === 'bazooka')
+		if (!enabled || (weapon !== 'sheep' && weapon !== 'grenade'))
 			setMenu((current) => (enabled && current === 'weapon' ? current : undefined));
 	});
 	if (!touch || state.hidden) return null;
@@ -188,20 +188,22 @@ export function TouchControls({
 							))}
 						</fieldset>
 					)}
-					{enabled && menu === 'fuse' && state.weapon !== 'bazooka' && (
-						<fieldset aria-label={fuseLabel} className={styles.choices}>
-							{[1, 2, 3, 4, 5].map((seconds) => (
-								<button
-									type='button'
-									key={seconds}
-									aria-pressed={state.fuse === seconds}
-									onClick={() => select(`Digit${seconds}`)}
-								>
-									{seconds}s
-								</button>
-							))}
-						</fieldset>
-					)}
+					{enabled &&
+						menu === 'fuse' &&
+						(state.weapon === 'sheep' || state.weapon === 'grenade') && (
+							<fieldset aria-label={fuseLabel} className={styles.choices}>
+								{[1, 2, 3, 4, 5].map((seconds) => (
+									<button
+										type='button'
+										key={seconds}
+										aria-pressed={state.fuse === seconds}
+										onClick={() => select(`Digit${seconds}`)}
+									>
+										{seconds}s
+									</button>
+								))}
+							</fieldset>
+						)}
 					<div className={styles.actionRow}>
 						<button
 							type='button'
@@ -211,7 +213,7 @@ export function TouchControls({
 						>
 							{t('weapons')}
 						</button>
-						{state.weapon !== 'bazooka' && (
+						{(state.weapon === 'sheep' || state.weapon === 'grenade') && (
 							<button
 								type='button'
 								disabled={!enabled}

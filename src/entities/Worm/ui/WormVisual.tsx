@@ -1,6 +1,26 @@
 import { useFrame, useLoader } from '@react-three/fiber';
 import grave from '@src/assets/props/Misc/grave1.png';
 import bazookaPose from '@src/assets/props/Worms/wbaz.png';
+import wbndlnk from '@src/assets/props/Worms/wbndlnk.png';
+import wbndlnkd from '@src/assets/props/Worms/wbndlnkd.png';
+import wbndlnku from '@src/assets/props/Worms/wbndlnku.png';
+import wbsbaim from '@src/assets/props/Worms/wbsbaim.png';
+import wbsbaimd from '@src/assets/props/Worms/wbsbaimd.png';
+import wbsbaimu from '@src/assets/props/Worms/wbsbaimu.png';
+import wbsbbk2 from '@src/assets/props/Worms/wbsbbk2.png';
+import wbsbbk2d from '@src/assets/props/Worms/wbsbbk2d.png';
+import wbsbbk2u from '@src/assets/props/Worms/wbsbbk2u.png';
+import wbsblnk from '@src/assets/props/Worms/wbsblnk.png';
+import wbsblnkd from '@src/assets/props/Worms/wbsblnkd.png';
+import wbsblnku from '@src/assets/props/Worms/wbsblnku.png';
+import wbsbswn from '@src/assets/props/Worms/wbsbswn.png';
+import wbsbswnd from '@src/assets/props/Worms/wbsbswnd.png';
+import wbsbswnu from '@src/assets/props/Worms/wbsbswnu.png';
+import wpnclnk from '@src/assets/props/Worms/wpnclnk.png';
+import wpnclnkd from '@src/assets/props/Worms/wpnclnkd.png';
+import wpnclnku from '@src/assets/props/Worms/wpnclnku.png';
+import wpnctop from '@src/assets/props/Worms/wpnctop.png';
+import wpncup from '@src/assets/props/Worms/wpncup.png';
 import sheepPose from '@src/assets/props/Worms/wshpbak.png';
 import sheepDownPose from '@src/assets/props/Worms/wshpbakd.png';
 import sheepUpPose from '@src/assets/props/Worms/wshpbaku.png';
@@ -20,6 +40,28 @@ import type { Worm } from '../model/worm';
 import { SPRITES, spriteName } from './sprites';
 import { WormLabel } from './WormLabel';
 
+const meleeSheets = [
+	wbsbaim,
+	wbsbaimd,
+	wbsbaimu,
+	wbsblnk,
+	wbsblnkd,
+	wbsblnku,
+	wbsbbk2,
+	wbsbbk2d,
+	wbsbbk2u,
+	wbsbswn,
+	wbsbswnd,
+	wbsbswnu,
+	wpnclnk,
+	wpnclnkd,
+	wpnclnku,
+	wpncup,
+	wpnctop,
+	wbndlnk,
+	wbndlnkd,
+	wbndlnku,
+];
 const names = Object.keys(SPRITES) as (keyof typeof SPRITES)[];
 const vertexShader = `
 	varying vec2 vUv;
@@ -79,6 +121,7 @@ export function WormVisual({
 	);
 
 	const material = useRef<ShaderMaterial>(null);
+	const bandanaStart = useRef<number | null>(null);
 	const textures = useLoader(TextureLoader, [
 		...names.map((name) => SPRITES[name].image.src),
 		bazookaPose.src,
@@ -87,6 +130,7 @@ export function WormVisual({
 		sheepPose.src,
 		sheepDownPose.src,
 		sheepUpPose.src,
+		...meleeSheets.map((image) => image.src),
 	]);
 	useMemo(() => {
 		for (const texture of textures) {
@@ -161,7 +205,51 @@ export function WormVisual({
 			state === 'idle' &&
 			equipmentProgress(worm, presentation.weapon) > 0;
 		const carryingSheep = equipped && presentation.weapon?.selectedWeapon === 'sheep';
-		if (carryingSheep && presentation.weapon) {
+		const weapon = presentation.weapon;
+		const attack = weapon?.melee?.ownerId === worm.id && worm.alive ? weapon.melee : null;
+		if (!equipped || weapon?.selectedWeapon !== 'firePunch') bandanaStart.current = null;
+		if (
+			weapon &&
+			(attack ||
+				(equipped &&
+					(weapon.selectedWeapon === 'firePunch' || weapon.selectedWeapon === 'baseballBat')))
+		) {
+			const slope =
+				(supportAt(terrain, x, y, worm.collisionRadius)?.slope ?? 0) *
+				(worm.facing === 'right' ? 1 : -1);
+			const variant = slope > Math.PI / 12 ? 2 : slope < -Math.PI / 12 ? 1 : 0;
+			const progress = equipmentProgress(worm, weapon);
+			const aim = weapon.aimAngle / Math.PI + 0.5;
+			let sheet: number, phase: number;
+			if (attack?.kind === 'firePunch') {
+				if (attack.age < 0.12) {
+					sheet = 12 + variant;
+					phase = attack.age / 0.12;
+				} else if (attack.age < 0.45) {
+					sheet = 15;
+					phase = (attack.age - 0.12) / 0.33;
+				} else {
+					sheet = 16;
+					phase = (attack.age - 0.45) / 0.35;
+				}
+			} else if (attack) {
+				const swinging = attack.age < 0.18;
+				sheet = (swinging ? 9 : 6) + variant;
+				phase = swinging ? aim : (attack.age - 0.18) / 0.26;
+			} else if (weapon.selectedWeapon === 'firePunch') {
+				// The punch link ends crouched. Hold the upright bandana pose until firing.
+				bandanaStart.current ??= worm.stateTime;
+				sheet = 17 + variant;
+				phase = (worm.stateTime - bandanaStart.current) / 0.55;
+			} else {
+				sheet = (progress < 1 ? 3 : 0) + variant;
+				phase = progress < 1 ? progress : aim;
+			}
+			const count = meleeSheets[sheet].height / 60;
+			shader.uMap.value = textures[names.length + 6 + sheet];
+			shader.uFrames.value = count;
+			shader.uFrame.value = Math.round(Math.min(1, Math.max(0, phase)) * (count - 1));
+		} else if (carryingSheep && presentation.weapon) {
 			const slope = supportAt(terrain, x, y, worm.collisionRadius)?.slope ?? 0;
 			const relativeSlope = slope * (worm.facing === 'right' ? 1 : -1);
 			const variant = relativeSlope > Math.PI / 12 ? 2 : relativeSlope < -Math.PI / 12 ? 1 : 0;
@@ -188,7 +276,7 @@ export function WormVisual({
 		}
 		// Original artwork faces left; reverse UVs for right-facing gameplay.
 		shader.uFlip.value = worm.facing === 'right' ? 1 : 0;
-		if (name === 'flight') {
+		if (!attack && name === 'flight') {
 			shader.uFrame.value = flightFrame(worm.velocity, frames);
 			shader.uFlip.value = worm.velocity.x > 0 ? 1 : 0;
 		}

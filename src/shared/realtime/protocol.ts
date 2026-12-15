@@ -169,6 +169,8 @@ export const ONLINE_COMMANDS = [
 	'bazooka',
 	'grenade',
 	'sheep',
+	'firePunch',
+	'baseballBat',
 	'switchWeapon',
 	'fuse1',
 	'fuse2',

@@ -14,6 +14,7 @@ import {
 } from '../src/entities/Projectile/model/projectile';
 import { TerrainModel } from '../src/entities/Terrain/model/terrain';
 import { WEAPON } from '../src/entities/Weapon/model/config';
+import { startMelee, stepMelee } from '../src/entities/Weapon/model/melee';
 import {
 	aimDirection,
 	createWeaponState,
@@ -636,4 +637,71 @@ test('full vertical bazooka can reach its apex and return within configured usef
 	assert.equal(p.alive, true);
 	assert.ok(p.position.y > 650);
 	assert.ok(p.velocity.y < 0);
+});
+
+for (const [code, kind] of [
+	['F4', 'firePunch'],
+	['F7', 'baseballBat'],
+] as const) {
+	test(`${code} activates ${kind} once and releases the turn without a projectile`, () => {
+		const world = flatWorld();
+		const game = createGame(world);
+		const owner = activeWorm(game);
+		assert.ok(owner);
+		const target = game.worms.find((w) => w.team !== owner.team);
+		assert.ok(target);
+		game.worms = [owner, target];
+		owner.position = { x: 0, y: 7 };
+		owner.facing = 'left';
+		target.position = { x: -18, y: 7 };
+		const controls = new GameplayControls();
+		controls.press(code);
+		controls.release(code);
+		controls.press('Space');
+		advanceGame(game, world, controls.consume(), dt);
+		assert.equal(game.weapon.selectedWeapon, kind);
+		assert.equal(game.weapon.melee?.kind, kind);
+		assert.equal(game.projectiles.length, 0);
+		assert.equal(game.weapon.isCharging, false);
+		assert.equal(target.hp, 70);
+		assert.ok(target.velocity.x < 0 && target.velocity.y > 0);
+		assert.equal(owner.velocity.y > 0, kind === 'firePunch');
+		for (let i = 0; i < 55; i++) advanceGame(game, world, idle, dt);
+		assert.equal(target.hp, 70);
+		assert.equal(game.weapon.melee, null);
+		assert.notEqual(game.match.turnState, 'FIRING');
+	});
+}
+
+test('Fire Punch opens a vertical path and hits each worm once during ascent', () => {
+	const world = emptyWorld();
+	world.terrain.restoreCells(world.terrain.exportCells().fill(1));
+	const owner = createWorm('p', 'RED', 0, 0),
+		target = createWorm('t', 'BLUE', 0, 32);
+	const attack = startMelee(owner, 'firePunch', 0);
+	for (const y of [0, 10, 15, 20]) {
+		owner.position.y = y;
+		stepMelee(attack, [owner, target], world, dt);
+	}
+	assert.equal(target.hp, 70);
+	assert.equal(world.terrain.isSolid(0, 30), false);
+	assert.equal(world.terrain.isSolid(20, 30), true);
+});
+test('Baseball Bat respects aim, facing, range and intervening terrain', () => {
+	const world = emptyWorld();
+	const owner = createWorm('a', 'RED', 0, 0);
+	owner.facing = 'right';
+	const others = [18, -18, 40].map((x) => createWorm(String(x), 'BLUE', x, 0));
+	const swing = () => stepMelee(startMelee(owner, 'baseballBat', 0), [owner, ...others], world, dt);
+	world.terrain.restoreCells(world.terrain.exportCells().fill(1));
+	swing();
+	assert.equal(others[0].hp, 100);
+	world.terrain.destroyCircle(0, 0, 100);
+	swing();
+	assert.deepEqual(
+		others.map((w) => w.hp),
+		[70, 100, 100]
+	);
+	assert.ok(others[0].velocity.x > 0);
+	assert.equal(others[0].velocity.y, 0);
 });

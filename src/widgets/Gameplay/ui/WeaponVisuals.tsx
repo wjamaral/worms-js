@@ -236,6 +236,7 @@ export function WeaponVisuals({
 		const worm = activeWorm(game);
 		const ready = Boolean(
 			game.weapon.selectedWeapon !== 'sheep' &&
+				game.weapon.selectedWeapon !== 'firePunch' &&
 				canControlWorm(game) &&
 				worm &&
 				equipmentProgress(worm, game.weapon) >= 1 &&

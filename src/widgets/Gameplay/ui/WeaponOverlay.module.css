@@ -61,18 +61,12 @@
 	height: calc(28 * var(--ui-unit));
 	image-rendering: pixelated;
 }
-.sheepIcon {
-	display: grid;
-	place-items: center;
-	font-size: calc(17 * var(--ui-unit));
-	line-height: calc(26 * var(--ui-unit));
-}
 .name {
 	display: block;
 	height: calc(14 * var(--ui-unit));
 	text-align: center;
 	color: #f58b84;
-	font: bold calc(10 * var(--ui-unit)) monospace;
+	font: bold calc(8 * var(--ui-unit)) monospace;
 	line-height: calc(14 * var(--ui-unit));
 	white-space: nowrap;
 }

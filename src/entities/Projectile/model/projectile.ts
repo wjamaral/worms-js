@@ -7,7 +7,7 @@ import type { Worm } from '../../Worm/model/worm';
 
 export type Projectile = {
 	id: number;
-	type: WeaponType;
+	type: Exclude<WeaponType, 'firePunch' | 'baseballBat'>;
 	ownerWormId: string;
 	position: { x: number; y: number };
 	previousPosition: { x: number; y: number };
@@ -25,6 +25,8 @@ export type Projectile = {
 };
 export function launchProjectile(id: number, worm: Worm, weapon: WeaponState): Projectile {
 	const type = weapon.selectedWeapon;
+	if (type === 'firePunch' || type === 'baseballBat')
+		throw new Error('Melee attacks have no projectile');
 	const sheep = type === 'sheep';
 	const tuning = WEAPON[type];
 	const direction = sheep
@@ -41,7 +43,7 @@ export function launchProjectile(id: number, worm: Worm, weapon: WeaponState): P
 			: WEAPON[type].minSpeed + (WEAPON[type].maxSpeed - WEAPON[type].minSpeed) * weapon.charge;
 	return {
 		id,
-		type: weapon.selectedWeapon,
+		type,
 		ownerWormId: worm.id,
 		position,
 		previousPosition: { ...position },
