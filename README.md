@@ -11,6 +11,11 @@ Original project from https://github.com/Ragna13377/worms-js
 
 ## Release notes
 
+### v0.5.0
+
+- Choose one to four worms per player in local and online Free-for-all matches.
+- Players take turns with their surviving worms. When time runs out, the highest combined health wins.
+
 ### v0.4.0
 
 - New weapons: Fire Punch and Baseball Bat.
