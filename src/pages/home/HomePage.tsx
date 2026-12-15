@@ -1,6 +1,6 @@
 'use client';
 import type { MatchClock } from '@entities/Match/model/clock';
-import { type MatchConfig, type PartyFormat, partyCounts } from '@entities/Match/model/match';
+import { type MatchConfig, type PartyFormat, partyConfig } from '@entities/Match/model/match';
 import type { TerrainMode } from '@entities/Terrain/model/terrainMode';
 import { WORLD_ZOOM } from '@entities/World/model/presentation';
 import { Canvas } from '@react-three/fiber';
@@ -114,10 +114,9 @@ export const HomePage = () => {
 				clock,
 				...(party
 					? {
-							...partyCounts(count, wormsPerTeam),
+							...partyConfig(party, count, wormsPerTeam),
 							party,
 							playerNames,
-							rotationPlayers: wormsPerTeam ? count : undefined,
 						}
 					: { RED: count, BLUE: count }),
 				mode:

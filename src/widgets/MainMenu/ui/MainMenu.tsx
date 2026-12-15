@@ -7,7 +7,11 @@ import {
 	type MatchClock,
 } from '../../../entities/Match/model/clock';
 import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
-import { MAX_WORMS_PER_TEAM, type PartyFormat } from '../../../entities/Match/model/match';
+import {
+	MAX_WORMS_PER_PLAYER,
+	MAX_WORMS_PER_TEAM,
+	type PartyFormat,
+} from '../../../entities/Match/model/match';
 import { parseTerrainSeed } from '../../../entities/Terrain/model/seed';
 import {
 	isTerrainMode,
@@ -68,6 +72,7 @@ export function MainMenu({
 		[matchMinutes, turnSeconds]
 	);
 	const [teamRotation, setTeamRotation] = useState(false);
+	const [wormsPerPlayer, setWormsPerPlayer] = useState(1);
 	const [wormsPerTeam, setWormsPerTeam] = useState(8);
 	const [party, setParty] = useState<PartyFormat>();
 	const [players, setPlayers] = useState(4);
@@ -168,7 +173,11 @@ export function MainMenu({
 				clock,
 				seed,
 				terrainMode,
-				format === 'teams' && teamRotation ? wormsPerTeam : undefined
+				format === 'freeForAll'
+					? wormsPerPlayer
+					: format === 'teams' && teamRotation
+						? wormsPerTeam
+						: undefined
 			);
 		} catch {
 			setError('startError');
@@ -307,7 +316,13 @@ export function MainMenu({
 								client={onlineClient}
 								count={count}
 								party={party}
-								wormsPerTeam={party === 'teams' && teamRotation ? wormsPerTeam : undefined}
+								wormsPerTeam={
+									party === 'freeForAll'
+										? wormsPerPlayer
+										: party === 'teams' && teamRotation
+											? wormsPerTeam
+											: undefined
+								}
 								clock={clock}
 								seed={seed ?? undefined}
 								terrainMode={terrainMode}
@@ -364,6 +379,23 @@ export function MainMenu({
 													onChange={(e) => setTeamRotation(e.target.checked)}
 												/>
 												{t('teamRotation')}
+											</label>
+										)}
+										{party === 'freeForAll' && selectedMode !== 'bot' && (
+											<label className={styles.setupSelect}>
+												{t('wormsPerPlayer')}
+												<select
+													value={wormsPerPlayer}
+													onChange={(event) => setWormsPerPlayer(Number(event.target.value))}
+												>
+													{Array.from({ length: MAX_WORMS_PER_PLAYER }, (_, i) => i + 1).map(
+														(value) => (
+															<option key={value} value={value}>
+																{value}
+															</option>
+														)
+													)}
+												</select>
 											</label>
 										)}
 										{party === 'teams' && selectedMode !== 'bot' && teamRotation && (

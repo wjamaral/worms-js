@@ -27,6 +27,7 @@ export const isPartyFormat = (value: unknown): value is PartyFormat =>
 	value === 'teams' || value === 'freeForAll';
 export type SeatNumbers = Record<'HOST' | 'GUEST', number> & Partial<Record<Seat, number>>;
 export type PartyRoster = {
+	/** In free-for-all each player has a separate team. */
 	wormsPerTeam?: number;
 	format: PartyFormat;
 	seats: Seat[];
@@ -202,7 +203,7 @@ export function onlineWorldWidth(roster: number, party?: PartyRoster) {
 		party
 			? party.wormsPerTeam === undefined
 				? party.seats.length
-				: party.wormsPerTeam * 2
+				: party.wormsPerTeam * (party.format === 'freeForAll' ? party.seats.length : 2)
 			: roster * 2
 	);
 }

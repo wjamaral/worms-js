@@ -17,6 +17,7 @@ export type Worm = {
 	id: string;
 	name: string;
 	color?: string;
+	playerIndex?: number;
 	team: Team;
 	position: { x: number; y: number };
 	previousPosition: { x: number; y: number };
