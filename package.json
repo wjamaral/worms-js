@@ -1,6 +1,6 @@
 {
 	"name": "worms-js",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"private": true,
 	"scripts": {
 		"dev": "next dev --webpack",
@@ -11,9 +11,11 @@
 		"prisma:migrate": "npx prisma generate && npx prisma migrate dev --name init",
 		"prisma:seed": "npx prisma db seed",
 		"postinstall": "prisma generate",
-		"predeploy": "cross-env GITHUB_ACTIONS=true npm run build",
+		"predeploy": "npm run release:check && cross-env GITHUB_ACTIONS=true npm run build",
 		"deploy": "gh-pages -d out --nojekyll",
 		"release:notes": "node scripts/project-workflow.mjs notes",
+		"release:prepare": "node scripts/project-workflow.mjs prepare",
+		"release:check": "node scripts/project-workflow.mjs check",
 		"git:commit": "node scripts/project-workflow.mjs commit",
 		"git:merge-main": "node scripts/project-workflow.mjs merge-main",
 		"git:push": "node scripts/project-workflow.mjs push",

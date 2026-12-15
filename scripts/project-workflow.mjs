@@ -1,4 +1,6 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const cwd = fileURLToPath(new URL('..', import.meta.url));
@@ -36,6 +38,59 @@ function releaseNotes(base, target = 'HEAD') {
 	);
 }
 
+function releaseMetadata(version, notes = []) {
+	const read = (file) => readFileSync(join(cwd, file), 'utf8');
+	const pkg = JSON.parse(read('package.json'));
+	const lock = JSON.parse(read('package-lock.json'));
+	const readme = read('README.md');
+	const section = /^## Release notes\r?\n\s*### v([\d.]+)\r?\n([\s\S]*?)(?=^##|(?![\s\S]))/m.exec(
+		readme
+	);
+	if (
+		!section ||
+		!/^- \S/m.test(section[2]) ||
+		section[1] !== pkg.version ||
+		lock.version !== pkg.version ||
+		lock.packages[''].version !== pkg.version
+	) {
+		throw new Error('The latest README notes, package version and lockfile must agree.');
+	}
+	if (version === undefined) {
+		if (
+			git(['status', '--porcelain'], true) ||
+			resolveCommit('HEAD') !== resolveCommit(`refs/tags/v${pkg.version}`)
+		) {
+			throw new Error(
+				'Deploy a clean, tagged release. Run release:prepare before publishing new changes.'
+			);
+		}
+		console.log(`Verified v${pkg.version}`);
+		return;
+	}
+	const valid = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+	const current = pkg.version.split('.').map(Number);
+	const change = version
+		.split('.')
+		.map((part, i) => Number(part) - current[i])
+		.find(Boolean);
+	if (
+		!valid.test(version) ||
+		!(change > 0) ||
+		!notes.length ||
+		notes.some((note) => !note.trim() || /[\r\n]/.test(note))
+	) {
+		throw new Error('Usage: release:prepare -- <new x.y.z> "Change one" "Change two"');
+	}
+	const newline = readme.includes('\r\n') ? '\r\n' : '\n';
+	const bullets = notes.map((note) => `- ${note.trim()}`).join(newline);
+	const entry = [`### v${version}`, '', bullets, '', ''].join(newline);
+	const offset = section.index + section[0].indexOf('### v');
+	pkg.version = lock.version = lock.packages[''].version = version;
+	writeFileSync(join(cwd, 'package.json'), `${JSON.stringify(pkg, null, '\t')}\n`);
+	writeFileSync(join(cwd, 'package-lock.json'), `${JSON.stringify(lock, null, 2)}\n`);
+	writeFileSync(join(cwd, 'README.md'), readme.slice(0, offset) + entry + readme.slice(offset));
+}
+
 function mergeMain(branch) {
 	if (branch === 'main') throw new Error('Specify the source branch to merge into main.');
 	const source = `refs/heads/${branch}`;
@@ -50,6 +105,12 @@ function mergeMain(branch) {
 const [action, ...args] = process.argv.slice(2);
 try {
 	switch (action) {
+		case 'prepare':
+			releaseMetadata(args[0] ?? '', args.slice(1));
+			break;
+		case 'check':
+			releaseMetadata();
+			break;
 		case 'notes':
 			if (args.length > 2) throw new Error('Usage: notes [base-ref] [target-ref]');
 			releaseNotes(...args);
@@ -72,7 +133,7 @@ try {
 			break;
 		}
 		default:
-			throw new Error('Available actions: notes, commit, merge-main, push.');
+			throw new Error('Available actions: prepare, check, notes, commit, merge-main, push.');
 	}
 } catch (error) {
 	console.error(error.message);

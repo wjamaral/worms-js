@@ -11,6 +11,14 @@ Original project from https://github.com/Ragna13377/worms-js
 
 ## Release notes
 
+### v0.4.0
+
+- Fire Punch (F4) launches nearby worms upward and cuts a path through the terrain. Aim the Baseball Bat (F7) to send them flying. Both attacks deal 30 damage.
+- Walk or jump for three seconds after attacking. The turn timer shows how much retreat time remains.
+- Enable Team Rotation to share a team of one to eight worms with other players.
+- Map width and starting distances now scale with the number of worms.
+- Updated the Sheep icon and added animations for both new attacks.
+
 ### v0.3.0
 
 - Three terrain modes: Pangea, Continents, and Continents & Islands.
@@ -37,7 +45,7 @@ Original project from https://github.com/Ragna13377/worms-js
 ## Features
 
 - Destructible terrain.
-- Bazooka, Grenade and Sheep, with wind, explosions, knockback and fall damage.
+- Bazooka, Grenade, Sheep, Fire Punch and Baseball Bat, with wind, explosions, knockback and fall damage.
 - Worms-style movement, aiming, charging and grenade fuse controls.
 - 1v1, 2v2 and 3v3 teams.
 - Local hot-seat and a Medium bot.
@@ -74,6 +82,14 @@ Run these commands from the repository root after installing dependencies with `
 | Build and publish the game to the `gh-pages` branch on `origin` | `npm run deploy` |
 | Publish the multiplayer worker to Cloudflare | `npm --prefix realtime run deploy` |
 
-Release notes are a draft based on commit subjects and are printed to the terminal. You can paste the reviewed notes into this README. Stage the intended files with `git add` before committing. The merge requires a clean working tree and leaves you on `main`. If Git reports conflicts, resolve them and complete the merge, or run `git merge --abort`. To push to a different remote, pass its name, for example `npm run git:push -- origin`.
+### Publishing a release
+
+1. Merge the gameplay changes into main and run the tests. Review the draft from `npm run --silent release:notes` and rewrite it for players.
+2. Run `npm run release:prepare -- X.Y.Z "First change" "Second change"` with the next version and one argument per bullet. This updates the menu version in package.json, both lockfile entries and the top release in this README.
+3. Review the diff, commit those three files, then run `git tag -a vX.Y.Z -m "Worms.js vX.Y.Z"` and `npm run release:check`. Push main and the tag together with `git push --atomic fork main vX.Y.Z`.
+4. Deploy the multiplayer worker if its code or shared protocol changed. Run `npm run deploy` to publish the game. The predeploy check requires a clean checkout, matching versions, release notes and a tag on the current commit.
+5. Verify the public menu version and its release notes link. Use the same notes for the GitHub release.
+
+Stage the intended files with `git add` before committing. The merge requires a clean working tree and leaves you on `main`. If Git reports conflicts, resolve them and complete the merge, or run `git merge --abort`. To push to a different remote, pass its name, for example `npm run git:push -- origin`.
 
 GitHub Pages publication runs the static build automatically and requires write access to the destination. The Cloudflare command requires `npm --prefix realtime ci` and Wrangler authentication.
