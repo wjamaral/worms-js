@@ -13,11 +13,11 @@ Original project from https://github.com/Ragna13377/worms-js
 
 ### v0.4.0
 
-- Fire Punch (F4) launches nearby worms upward and cuts a path through the terrain. Aim the Baseball Bat (F7) to send them flying. Both attacks deal 30 damage.
-- Walk or jump for three seconds after attacking. The turn timer shows how much retreat time remains.
+- New weapons: Fire Punch and Baseball Bat.
+- Retreat movement.
 - Enable Team Rotation to share a team of one to eight worms with other players.
-- Map width and starting distances now scale with the number of worms.
-- Updated the Sheep icon and added animations for both new attacks.
+- Map size and starting distances now scale with the number of worms.
+- Updated the Sheep icon.
 
 ### v0.3.0
 
