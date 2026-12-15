@@ -5,6 +5,7 @@ import {
 	matchResult,
 	nextLivingCursor,
 	timeoutResult,
+	turnPlayerIndex,
 } from '../../../entities/Match/model/match';
 import { cancelCharge } from '../../../entities/Weapon/model/weapon';
 import { WORM } from '../../../entities/Worm/model/config';
@@ -121,15 +122,24 @@ export function advanceMatchClock(game: Game, dt: number) {
 		match.teamTurnCursor ??= { RED: -1, BLUE: -1 };
 		if (previousTeam) match.teamTurnCursor[previousTeam] = match.turnCursor;
 		if (game.playerWeapons)
-			game.playerWeapons[match.turnOrder[match.turnCursor]] = game.weapon.selectedWeapon;
+			game.playerWeapons[
+				match.config.rotationPlayers
+					? `player-${turnPlayerIndex(match)}`
+					: match.turnOrder[match.turnCursor]
+			] = game.weapon.selectedWeapon;
 		else if (previousTeam) game.teamWeapons[previousTeam] = game.weapon.selectedWeapon;
 		match.turnCursor = cursor;
+		match.turnIndex++;
 		const nextTeam = game.worms.find((w) => w.id === match.turnOrder[cursor])?.team;
 		if (nextTeam) match.teamTurnCursor[nextTeam] = cursor;
 		if (game.playerWeapons)
-			game.weapon.selectedWeapon = game.playerWeapons[match.turnOrder[cursor]] ?? 'bazooka';
+			game.weapon.selectedWeapon =
+				game.playerWeapons[
+					match.config.rotationPlayers
+						? `player-${turnPlayerIndex(match)}`
+						: match.turnOrder[cursor]
+				] ?? 'bazooka';
 		else if (nextTeam) game.weapon.selectedWeapon = game.teamWeapons[nextTeam];
-		match.turnIndex++;
 		match.activeWormId = match.turnOrder[cursor];
 		match.turnState = 'TURN_START';
 		match.phaseTime = 0;

@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_MATCH_CLOCK, isMatchClock } from '../../src/entities/Match/model/clock';
+import { validWormCount } from '../../src/entities/Match/model/match';
 import { parseTerrainSeed } from '../../src/entities/Terrain/model/seed';
 import { isTerrainMode } from '../../src/entities/Terrain/model/terrainMode';
 import { normalizePlayerName } from '../../src/entities/Worm/model/names';
@@ -108,6 +109,12 @@ export default {
 				if (seed !== undefined) createUrl.searchParams.set('seed', String(seed));
 				if (terrainMode) createUrl.searchParams.set('terrainMode', terrainMode);
 				if (party) createUrl.searchParams.set('party', party);
+				const worms = url.searchParams.get('wormsPerTeam');
+				if (worms !== null) {
+					if (party !== 'teams' || !validWormCount(Number(worms)))
+						return error('INVALID_WORMS_PER_TEAM', 400);
+					createUrl.searchParams.set('wormsPerTeam', worms);
+				}
 				if (clock) {
 					createUrl.searchParams.set('matchSeconds', String(clock.matchSeconds));
 					createUrl.searchParams.set('turnSeconds', String(clock.turnSeconds));
@@ -245,6 +252,9 @@ export class GameRoom extends DurableObject<Env> {
 					expiresAt: Date.now() + ROOM_LIFETIME_MS,
 					roster: Number(url.searchParams.get('roster') ?? 3),
 					...(isPartyFormat(party) ? { party } : {}),
+					...(party === 'teams' && url.searchParams.has('wormsPerTeam')
+						? { wormsPerTeam: Number(url.searchParams.get('wormsPerTeam')) }
+						: {}),
 					...(clock ? { clock } : {}),
 					...(seed === undefined ? {} : { seed }),
 					...(terrainMode ? { terrainMode } : {}),
@@ -408,6 +418,7 @@ export class GameRoom extends DurableObject<Env> {
 				const party = lobby.party
 					? {
 							format: lobby.party,
+							wormsPerTeam: lobby.wormsPerTeam,
 							seats: roster,
 							...(lobby.names
 								? { names: roster.map((player) => lobby.names?.[player] ?? '') }

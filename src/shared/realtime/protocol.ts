@@ -26,14 +26,19 @@ export const isSeat = (value: unknown): value is Seat => SEATS.some((seat) => se
 export const isPartyFormat = (value: unknown): value is PartyFormat =>
 	value === 'teams' || value === 'freeForAll';
 export type SeatNumbers = Record<'HOST' | 'GUEST', number> & Partial<Record<Seat, number>>;
-export type PartyRoster = { format: PartyFormat; seats: Seat[]; names?: string[] };
+export type PartyRoster = {
+	wormsPerTeam?: number;
+	format: PartyFormat;
+	seats: Seat[];
+	names?: string[];
+};
 export type PartyNames = Partial<Record<Seat, string>>;
 export const validPlayerName = (value: unknown): value is string =>
 	typeof value === 'string' && value.length <= PLAYER_NAME_LIMIT;
 export type RoomState = {
 	clock?: MatchClock;
 	players?: { seat: Seat; name?: string }[];
-	party?: { format: PartyFormat; connected: number; names?: PartyNames };
+	party?: { wormsPerTeam?: number; format: PartyFormat; connected: number; names?: PartyNames };
 	roster?: number;
 	matchStarted?: boolean;
 	roomId: string;
@@ -192,8 +197,10 @@ export type InputChange = {
 	aimDirection?: -1 | 0 | 1;
 	commands: OnlineCommand[];
 };
-export function onlineWorldWidth(players = 2) {
-	return players > 10 ? ONLINE.largeWorldWidth : ONLINE.worldWidth;
+export function onlineWorldWidth(players = 2, wormsPerTeam?: number) {
+	return (wormsPerTeam === undefined ? players : wormsPerTeam * 2) > 10
+		? ONLINE.largeWorldWidth
+		: ONLINE.worldWidth;
 }
 
 export type OnlineConfig = {

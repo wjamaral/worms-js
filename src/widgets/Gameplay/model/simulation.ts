@@ -74,7 +74,8 @@ export function createGame(world: GameWorld, counts?: MatchConfig) {
 			const worm = spawn.worms.find((candidate) => candidate.id === id);
 			if (!worm) continue;
 			if (counts.party === 'freeForAll') worm.color = FREE_FOR_ALL_COLORS[index];
-			worm.name = normalizePlayerName(counts.playerNames?.[index] ?? '') || worm.name;
+			if (!counts.rotationPlayers)
+				worm.name = normalizePlayerName(counts.playerNames?.[index] ?? '') || worm.name;
 		}
 	}
 	return {

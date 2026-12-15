@@ -15,6 +15,7 @@ export type Lobby = {
 	hostToken: string;
 	guestToken?: string;
 	party?: PartyFormat;
+	wormsPerTeam?: number;
 	names?: PartyNames;
 	players?: Partial<Record<Seat, string>>;
 	roster?: number;
@@ -56,6 +57,7 @@ export function roomState(lobby: Lobby, seats: Seat[]): RoomState {
 			? {
 					party: {
 						format: lobby.party,
+						wormsPerTeam: lobby.wormsPerTeam,
 						connected: players.length,
 						...(lobby.party === 'freeForAll' && lobby.names ? { names: lobby.names } : {}),
 					},

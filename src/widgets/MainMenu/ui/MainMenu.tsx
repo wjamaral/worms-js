@@ -7,7 +7,7 @@ import {
 	type MatchClock,
 } from '../../../entities/Match/model/clock';
 import { FREE_FOR_ALL_COLORS } from '../../../entities/Match/model/colors';
-import type { PartyFormat } from '../../../entities/Match/model/match';
+import { MAX_WORMS_PER_TEAM, type PartyFormat } from '../../../entities/Match/model/match';
 import { parseTerrainSeed } from '../../../entities/Terrain/model/seed';
 import {
 	isTerrainMode,
@@ -48,7 +48,8 @@ export function MainMenu({
 		playerNames?: string[],
 		clock?: MatchClock,
 		seed?: number,
-		terrainMode?: TerrainMode
+		terrainMode?: TerrainMode,
+		wormsPerTeam?: number
 	) => Promise<void>;
 	onLoad: (save: SavedGame) => void;
 	onlineClient: LobbyClient;
@@ -66,6 +67,8 @@ export function MainMenu({
 		() => ({ matchSeconds: Number(matchMinutes) * 60, turnSeconds: Number(turnSeconds) }),
 		[matchMinutes, turnSeconds]
 	);
+	const [teamRotation, setTeamRotation] = useState(false);
+	const [wormsPerTeam, setWormsPerTeam] = useState(8);
 	const [party, setParty] = useState<PartyFormat>();
 	const [players, setPlayers] = useState(4);
 	const [playerNames, setPlayerNames] = useState<Record<number, string>>({});
@@ -164,7 +167,8 @@ export function MainMenu({
 					: undefined,
 				clock,
 				seed,
-				terrainMode
+				terrainMode,
+				format === 'teams' && teamRotation ? wormsPerTeam : undefined
 			);
 		} catch {
 			setError('startError');
@@ -303,6 +307,7 @@ export function MainMenu({
 								client={onlineClient}
 								count={count}
 								party={party}
+								wormsPerTeam={party === 'teams' && teamRotation ? wormsPerTeam : undefined}
 								clock={clock}
 								seed={seed ?? undefined}
 								terrainMode={terrainMode}
@@ -351,6 +356,33 @@ export function MainMenu({
 												<option value='freeForAll'>{t('partyFreeForAll')}</option>
 											</select>
 										</label>
+										{party === 'teams' && selectedMode !== 'bot' && (
+											<label className={styles.setupSelect}>
+												<input
+													type='checkbox'
+													checked={teamRotation}
+													onChange={(e) => setTeamRotation(e.target.checked)}
+												/>
+												{t('teamRotation')}
+											</label>
+										)}
+										{party === 'teams' && selectedMode !== 'bot' && teamRotation && (
+											<label className={styles.setupSelect}>
+												{t('wormsPerTeam')}
+												<select
+													value={wormsPerTeam}
+													onChange={(event) => setWormsPerTeam(Number(event.target.value))}
+												>
+													{Array.from({ length: MAX_WORMS_PER_TEAM }, (_, i) => i + 1).map(
+														(value) => (
+															<option key={value} value={value}>
+																{value}
+															</option>
+														)
+													)}
+												</select>
+											</label>
+										)}
 										{party && selectedMode === 'pvp' && (
 											<label className={styles.setupSelect}>
 												{t('playerCount')}
@@ -426,7 +458,7 @@ export function MainMenu({
 												>
 													{TERRAIN_MODES.map((mode) => (
 														<option key={mode} value={mode}>
-																	{mode === 'pangea' ? 'Pangea' : t(mode)}
+															{mode === 'pangea' ? 'Pangea' : t(mode)}
 														</option>
 													))}
 												</select>

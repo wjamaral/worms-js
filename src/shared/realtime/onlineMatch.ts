@@ -1,4 +1,4 @@
-import { partyCounts } from '../../entities/Match/model/match';
+import { partyCounts, turnPlayerIndex } from '../../entities/Match/model/match';
 import { WORLD_WIDTH_FACTOR } from '../../entities/World/model/world';
 import { WORM } from '../../entities/Worm/model/config';
 import { createMatchWorld } from '../../widgets/Gameplay/model/matchWorld';
@@ -26,7 +26,8 @@ export function createOnlineGame(config: OnlineConfig) {
 	const counts = {
 		...(config.party
 			? {
-					...partyCounts(config.party.seats.length),
+					...partyCounts(config.party.seats.length, config.party.wormsPerTeam),
+					rotationPlayers: config.party.wormsPerTeam ? config.party.seats.length : undefined,
 					party: config.party.format,
 					playerNames: config.party.names,
 				}
@@ -49,7 +50,7 @@ export function createOnlineGame(config: OnlineConfig) {
 }
 function assignedSeat(simulation: ReturnType<typeof createOnlineGame>) {
 	const match = simulation.game.match;
-	return simulation.party?.seats[match.turnOrder.indexOf(match.activeWormId ?? '')];
+	return simulation.party?.seats[turnPlayerIndex(match)];
 }
 function ownerOf(simulation: ReturnType<typeof createOnlineGame>): Seat | null {
 	const { game } = simulation;
@@ -186,6 +187,10 @@ export class OnlineMatch {
 	get playerName() {
 		const { party, game } = this.simulation;
 		if (!party) return undefined;
+		if (party.wormsPerTeam)
+			return (
+				party.names?.[party.seats.indexOf(this.seat)] || `P${party.seats.indexOf(this.seat) + 1}`
+			);
 		const id = game.match.turnOrder[party.seats.indexOf(this.seat)];
 		return game.worms.find((worm) => worm.id === id)?.name;
 	}

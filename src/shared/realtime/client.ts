@@ -1,5 +1,5 @@
 import { isMatchClock, type MatchClock } from '../../entities/Match/model/clock';
-import type { PartyFormat } from '../../entities/Match/model/match';
+import { type PartyFormat, validWormCount } from '../../entities/Match/model/match';
 import { isTerrainMode, type TerrainMode } from '../../entities/Terrain/model/terrainMode';
 import { type PeerMessage, PeerTransport } from './peer';
 import {
@@ -129,6 +129,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 							c.classicNames.every(validPlayerName))) &&
 					(c.party === undefined ||
 						(isPartyFormat(c.party?.format) &&
+							(c.party.wormsPerTeam === undefined ||
+								(c.party.format === 'teams' && validWormCount(c.party.wormsPerTeam))) &&
 							Array.isArray(c.party.seats) &&
 							c.party.seats.length >= 2 &&
 							c.party.seats.length <= SEATS.length &&
@@ -139,7 +141,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 								(Array.isArray(c.party.names) &&
 									c.party.names.length === c.party.seats.length &&
 									c.party.names.every(validPlayerName))))) &&
-					c.worldWidth === onlineWorldWidth(c.party?.seats.length) &&
+					c.worldWidth === onlineWorldWidth(c.party?.seats.length, c.party?.wormsPerTeam) &&
 					c.worldHeight === ONLINE.worldHeight &&
 					(message.recovering === undefined || typeof message.recovering === 'boolean')
 					? message
@@ -196,6 +198,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 						(key) => typeof state[key] === 'boolean'
 					) &&
 					Number.isFinite(state.expiresAt) &&
+					(state.party?.wormsPerTeam === undefined ||
+						(state.party.format === 'teams' && validWormCount(state.party.wormsPerTeam))) &&
 					(state.clock === undefined || isMatchClock(state.clock)) &&
 					(state.players === undefined ||
 						(Array.isArray(state.players) &&
@@ -363,7 +367,8 @@ export class LobbyClient {
 		party?: PartyFormat,
 		clock?: MatchClock,
 		seed?: number,
-		terrainMode?: TerrainMode
+		terrainMode?: TerrainMode,
+		wormsPerTeam?: number
 	) {
 		if (this.view.status === 'connecting') return;
 		this.disconnect();
@@ -378,6 +383,8 @@ export class LobbyClient {
 			if (roomId && !ROOM_ID_PATTERN.test(roomId)) throw new Error('INVALID_ROOM_ID');
 			const params = new URLSearchParams({ roster: String(roster) });
 			if (party) params.set('party', party);
+			if (party === 'teams' && wormsPerTeam !== undefined)
+				params.set('wormsPerTeam', String(wormsPerTeam));
 			if (seed !== undefined) params.set('seed', String(seed));
 			if (terrainMode && terrainMode !== 'pangea') params.set('terrainMode', terrainMode);
 			if (clock) {
@@ -407,9 +414,10 @@ export class LobbyClient {
 		party?: PartyFormat,
 		clock?: MatchClock,
 		seed?: number,
-		terrainMode?: TerrainMode
+		terrainMode?: TerrainMode,
+		wormsPerTeam?: number
 	) {
-		return this.enter(undefined, roster, party, clock, seed, terrainMode);
+		return this.enter(undefined, roster, party, clock, seed, terrainMode, wormsPerTeam);
 	}
 	joinRoom(roomId: string) {
 		return this.enter(roomId.trim().toUpperCase());

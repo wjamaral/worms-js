@@ -8,13 +8,31 @@ export type MatchMode =
 	| { type: 'bot'; humanTeam: Team; botTeam: Team };
 export type PartyFormat = 'teams' | 'freeForAll';
 export const MAX_PARTY_PLAYERS = 16;
-export function partyCounts(players: number): TeamCounts {
+export const MAX_WORMS_PER_TEAM = 8;
+export function validWormCount(value: unknown): value is number {
+	return (
+		typeof value === 'number' &&
+		Number.isInteger(value) &&
+		value >= 1 &&
+		value <= MAX_WORMS_PER_TEAM
+	);
+}
+export function teamLimit(format?: PartyFormat) {
+	return format ? MAX_PARTY_PLAYERS / 2 : 3;
+}
+export function partyCounts(players: number, wormsPerTeam?: number): TeamCounts {
+	if (wormsPerTeam !== undefined && !validWormCount(wormsPerTeam))
+		throw new RangeError('Invalid worms per team');
 	if (!Number.isInteger(players) || players < 2 || players > MAX_PARTY_PLAYERS)
 		throw new RangeError(`A party must have 2–${MAX_PARTY_PLAYERS} players`);
-	return { RED: Math.ceil(players / 2), BLUE: Math.floor(players / 2) };
+	return {
+		RED: wormsPerTeam ?? Math.ceil(players / 2),
+		BLUE: wormsPerTeam ?? Math.floor(players / 2),
+	};
 }
 export type MatchConfig = TeamCounts & {
 	party?: PartyFormat;
+	rotationPlayers?: number;
 	clock?: MatchClock;
 	playerNames?: string[];
 	teamNames?: Partial<Record<Team, string>>;
@@ -55,13 +73,16 @@ export function createMatch(worms: Worm[], config: MatchConfig = { RED: 3, BLUE:
 		if (
 			!Number.isInteger(config[team]) ||
 			config[team] < 1 ||
-			config[team] > (config.party ? MAX_PARTY_PLAYERS / 2 : 3)
+			config[team] > teamLimit(config.party)
 		)
 			throw new RangeError('Invalid team size for this match format');
 	const order = turnOrder(worms);
 	return {
 		config: {
 			...(config.party ? { party: config.party } : {}),
+			...(config.party === 'teams' && config.rotationPlayers
+				? { rotationPlayers: config.rotationPlayers, playerNames: config.playerNames }
+				: {}),
 			...(config.clock ? { clock: { ...config.clock } } : {}),
 			mode: validateMode(config.mode ?? { type: 'hotseat' }),
 			RED: config.RED,
@@ -94,6 +115,14 @@ export function createMatch(worms: Worm[], config: MatchConfig = { RED: 3, BLUE:
 	};
 }
 export type MatchState = ReturnType<typeof createMatch>;
+/** Each team cycles through its players independently of casualties and worm order. */
+export function turnPlayerIndex(match: MatchState) {
+	const { config, turnIndex } = match;
+	if (!config.rotationPlayers) return match.turnOrder.indexOf(match.activeWormId ?? '');
+	const side = turnIndex % 2;
+	const players = Math.floor((config.rotationPlayers + 1 - side) / 2);
+	return side + 2 * (Math.floor(turnIndex / 2) % players);
+}
 export function canControl(match: MatchState) {
 	return match.turnState === 'CONTROL' && match.activeWormId !== null;
 }

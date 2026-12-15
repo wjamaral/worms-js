@@ -107,11 +107,19 @@ export const HomePage = () => {
 			playerNames?: string[],
 			clock?: MatchClock,
 			seed = crypto.getRandomValues(new Uint32Array(1))[0],
-			terrainMode?: TerrainMode
+			terrainMode?: TerrainMode,
+			wormsPerTeam?: number
 		) => {
 			const config: MatchConfig = {
 				clock,
-				...(party ? { ...partyCounts(count), party, playerNames } : { RED: count, BLUE: count }),
+				...(party
+					? {
+							...partyCounts(count, wormsPerTeam),
+							party,
+							playerNames,
+							rotationPlayers: wormsPerTeam ? count : undefined,
+						}
+					: { RED: count, BLUE: count }),
 				mode:
 					mode === 'bot' ? { type: 'bot', humanTeam: 'RED', botTeam: 'BLUE' } : { type: 'hotseat' },
 			};

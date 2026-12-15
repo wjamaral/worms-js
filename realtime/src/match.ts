@@ -62,7 +62,7 @@ export function prepareMatch(
 			seed,
 			...(terrainMode && terrainMode !== 'pangea' ? { terrainMode } : {}),
 			roster,
-			worldWidth: onlineWorldWidth(party?.seats.length),
+			worldWidth: onlineWorldWidth(party?.seats.length, party?.wormsPerTeam),
 			...(party ? { party } : {}),
 			...(clock ? { clock } : {}),
 			worldHeight: ONLINE.worldHeight,

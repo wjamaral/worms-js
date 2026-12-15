@@ -7,7 +7,12 @@ import { NetworkPing } from '@shared/ui/OnlineStatus';
 import { WindIndicator } from '@widgets/World/ui/WindIndicator';
 import { useMemo, useRef } from 'react';
 import { TEAM_COLORS } from '../../../entities/Match/model/colors';
-import { MATCH, teamCurrentHp, teamMaxHp } from '../../../entities/Match/model/match';
+import {
+	MATCH,
+	teamCurrentHp,
+	teamMaxHp,
+	turnPlayerIndex,
+} from '../../../entities/Match/model/match';
 import { matchOutro, rankedTeams, teamDisplayedHp } from '../model/matchPresentation';
 import type { Game } from '../model/simulation';
 import styles from './MatchHud.module.css';
@@ -74,8 +79,12 @@ export function MatchHud({
 		if (turn) {
 			turn.hidden =
 				match.turnState !== 'TURN_START' && !(match.config.party && match.turnState === 'CONTROL');
+			const index = turnPlayerIndex(match);
+			const controller = match.config.rotationPlayers
+				? match.config.playerNames?.[index] || `P${index + 1}`
+				: undefined;
 			turn.textContent = active
-				? `${match.config.party ? active.name : teamName(active.team)}${match.turnState === 'TURN_START' ? ` : ${Math.max(1, Math.ceil(MATCH.introSeconds - match.phaseTime))} ${t('seconds')}` : ''}`
+				? `${controller ? `${controller} · ${active.name}` : match.config.party ? active.name : teamName(active.team)}${match.turnState === 'TURN_START' ? ` : ${Math.max(1, Math.ceil(MATCH.introSeconds - match.phaseTime))} ${t('seconds')}` : ''}`
 				: '';
 			turn.style.color = playerColor;
 		}
@@ -166,7 +175,7 @@ export function MatchHud({
 					<div className={styles.turn}>
 						{playerName && (
 							<span className={gameUi.readout}>
-								{t('yourCharacter')} {playerName}
+								{t(game.match.config.rotationPlayers ? 'yourPlayer' : 'yourCharacter')} {playerName}
 							</span>
 						)}
 						{showPing && <NetworkPing ping={ping} framed />}

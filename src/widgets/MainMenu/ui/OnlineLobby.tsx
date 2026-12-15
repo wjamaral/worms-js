@@ -16,6 +16,7 @@ export function OnlineLobby({
 	client,
 	count,
 	party,
+	wormsPerTeam,
 	clock,
 	seed,
 	terrainMode,
@@ -25,6 +26,7 @@ export function OnlineLobby({
 	client: LobbyClient;
 	count: number;
 	party?: PartyFormat;
+	wormsPerTeam?: number;
 	clock: MatchClock;
 	seed?: number;
 	terrainMode: TerrainMode;
@@ -42,10 +44,10 @@ export function OnlineLobby({
 		const timer = setTimeout(() => {
 			if (client.snapshot.status !== 'idle') return;
 			if (roomId) void client.joinRoom(roomId);
-			else void client.createRoom(count, party, clock, seed, terrainMode);
+			else void client.createRoom(count, party, clock, seed, terrainMode, wormsPerTeam);
 		}, 0);
 		return () => clearTimeout(timer);
-	}, [client, roomId, count, party, clock, seed, terrainMode]);
+	}, [client, roomId, count, party, clock, seed, terrainMode, wormsPerTeam]);
 	const credential = view.credential;
 	const roomClock = view.room?.clock ?? DEFAULT_MATCH_CLOCK;
 	const players = view.room?.players;
@@ -78,6 +80,12 @@ export function OnlineLobby({
 					{view.room?.party && view.status === 'connected' && !starting && !view.room.matchStarted
 						? t(view.room.party.format === 'teams' ? 'partyTeams' : 'partyFreeForAll')
 						: t(status)}
+					{view.room?.party?.wormsPerTeam !== undefined && (
+						<>
+							{' '}
+							· {t('teamRotation')} · {t('wormsPerTeam')} {view.room.party.wormsPerTeam}
+						</>
+					)}
 					{playerCount !== undefined && (
 						<span>
 							{' '}
@@ -99,8 +107,13 @@ export function OnlineLobby({
 			)}
 			{players && players.length > 0 && (
 				<ul className={styles.lobbyPlayers} aria-label={t('playerCount')}>
-					{players.map(({ seat, name }) => (
-						<li key={seat}>{name || `${t('playerName')} ${SEATS.indexOf(seat) + 1}`}</li>
+					{players.map(({ seat, name }, index) => (
+						<li key={seat}>
+							{view.room?.party?.format === 'teams' && (
+								<>{t(index % 2 === 0 ? 'RED' : 'BLUE')} · </>
+							)}
+							{name || `${t('playerName')} ${index + 1}`}
+						</li>
 					))}
 				</ul>
 			)}
@@ -163,7 +176,7 @@ export function OnlineLobby({
 							? client.reconnect()
 							: roomId
 								? void client.joinRoom(roomId)
-								: void client.createRoom(count, party, clock, seed, terrainMode)
+								: void client.createRoom(count, party, clock, seed, terrainMode, wormsPerTeam)
 					}
 					busy={view.status === 'connecting'}
 					onExit={onLeave}
