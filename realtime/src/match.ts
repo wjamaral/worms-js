@@ -334,7 +334,7 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 			throw new Error('INPUT_FORBIDDEN');
 		const effectiveTick = Math.max(
 			Math.max(m.clientTick, latestTick(match)) +
-				(match.config.party ? ONLINE.maxLead + 6 : (m.delayTicks ?? ONLINE.inputDelay)),
+				(match.config.party ? ONLINE.partyLead : (m.delayTicks ?? ONLINE.inputDelay)),
 			match.lastScheduled
 		);
 		if (effectiveTick > latestTick(match) + 180) throw new Error('INPUT_RATE_LIMIT');

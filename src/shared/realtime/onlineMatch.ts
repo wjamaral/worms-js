@@ -144,6 +144,7 @@ export class OnlineMatch {
 		recovering = false
 	) {
 		this.mirror = new CommitMirror(config.matchId);
+		if (config.party) this.horizon = ONLINE.partyLead;
 		if (recovering) {
 			this.status = 'restoringMatch';
 			this.readySent = true;
@@ -273,7 +274,7 @@ export class OnlineMatch {
 			this.waiting = undefined;
 			this.checkpointStatus = m.ended ? 'ended' : 'OK';
 			this.credit = 0;
-			this.horizon = m.targetTick + ONLINE.maxLead;
+			this.horizon = m.targetTick + (this.config.party ? ONLINE.partyLead : ONLINE.maxLead);
 			this.peerTick = m.targetTick;
 			this.lastProgress = -Infinity;
 			this.lastPeerAt = performance.now();
@@ -304,7 +305,10 @@ export class OnlineMatch {
 		}
 		if (m.type === 'PROGRESS') {
 			if (this.authorSequencing) return;
-			this.horizon = (m.minTick ?? Math.min(m.hostTick, m.guestTick)) + ONLINE.maxLead;
+			// The ordered socket delivers commits before progress can unlock their tick.
+			this.horizon =
+				(m.minTick ?? Math.min(m.hostTick, m.guestTick)) +
+				(this.config.party ? ONLINE.partyLead : ONLINE.maxLead);
 			const tick = m.minTick ?? (this.seat === 'HOST' ? m.guestTick : m.hostTick);
 			if (tick !== this.peerTick) {
 				this.peerTick = tick;

@@ -139,6 +139,8 @@ export const ONLINE = {
 	inputDelay: 2,
 	progressMs: 100,
 	maxLead: 10,
+	// Cover a 165 ms round trip plus one progress interval at 60 Hz.
+	partyLead: 16,
 	maxCatchUp: 8,
 	maxBehind: 180,
 	peerTimeoutMs: 15000,

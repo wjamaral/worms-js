@@ -112,7 +112,8 @@ export default {
 					createUrl.searchParams.set('matchSeconds', String(clock.matchSeconds));
 					createUrl.searchParams.set('turnSeconds', String(clock.turnSeconds));
 				}
-				response = await env.ROOMS.getByName(roomId).fetch(
+				// Only the first lookup sets placement. Cloudflare may use a nearby region.
+				response = await env.ROOMS.getByName(roomId, { locationHint: 'sam' }).fetch(
 					new Request(createUrl, { method: 'POST' })
 				);
 				if (response.status !== 409) break;
@@ -146,6 +147,7 @@ export default {
 export class GameRoom extends DurableObject<Env> {
 	private matchCache?: Coordinator;
 	private persistedSequence = 0;
+	private savedTicks: Partial<Coordinator['ticks']> = {};
 	private async loadMatch() {
 		if (this.matchCache) return this.matchCache;
 		const stored = await this.ctx.storage.get<Coordinator>('match');
@@ -162,6 +164,7 @@ export class GameRoom extends DurableObject<Env> {
 			];
 		else stored.history = [];
 		this.persistedSequence = stored.serverSequence;
+		this.savedTicks = { ...stored.ticks };
 		this.matchCache = stored;
 		return stored;
 	}
@@ -198,6 +201,7 @@ export class GameRoom extends DurableObject<Env> {
 		await this.ctx.storage.put(entries);
 		this.matchCache = match;
 		this.persistedSequence = match.serverSequence;
+		this.savedTicks = { ...match.ticks };
 		await this.ctx.storage.setAlarm(Math.min(lobby.expiresAt, match.deadline ?? lobby.expiresAt));
 	}
 	private async expire() {
@@ -425,6 +429,7 @@ export class GameRoom extends DurableObject<Env> {
 				await this.ctx.storage.put({ lobby, match });
 				this.matchCache = match;
 				this.persistedSequence = 0;
+				this.savedTicks = { ...match.ticks };
 				await this.ctx.storage.setAlarm(lobby.expiresAt);
 				this.publish(lobby);
 				this.broadcast({ type: 'MATCH_PREPARE', config: match.config });
@@ -437,7 +442,15 @@ export class GameRoom extends DurableObject<Env> {
 			}
 			try {
 				const messages = coordinate(match, seat, parsed);
-				await this.saveMatch(match, lobby);
+				if (parsed.type === 'PROGRESS' && match.config.party && match.phase === 'playing') {
+					// Broadcast every update, but snapshot all seats together every half second.
+					// Progress changes neither the committed input log nor the alarm deadline.
+					if (parsed.logicalTick - (this.savedTicks[seat] ?? 0) >= 30) {
+						const { history: _history, ...metadata } = match;
+						await this.ctx.storage.put({ match: metadata });
+						this.savedTicks = { ...match.ticks };
+					}
+				} else await this.saveMatch(match, lobby);
 				for (const m of messages) this.broadcast(m);
 			} catch (e) {
 				this.send(ws, { type: 'ERROR', code: e instanceof Error ? e.message : 'INVALID_MESSAGE' });

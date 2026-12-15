@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { claimGuest, type Lobby, roomState, seatForToken } from '../realtime/src/lobby';
 import { beginRecovery, coordinate, prepareMatch } from '../realtime/src/match';
 import {
@@ -11,10 +11,55 @@ import {
 } from '../src/entities/Match/model/match';
 import { LobbyClient, parseServerMessage } from '../src/shared/realtime/client';
 import { createOnlineGame, OnlineMatch } from '../src/shared/realtime/onlineMatch';
+import type { ServerMessage } from '../src/shared/realtime/protocol';
 import { parseClientMessage, SEATS } from '../src/shared/realtime/protocol';
 import { createMatchWorld } from '../src/widgets/Gameplay/model/matchWorld';
 import { createSnapshot, restoreSnapshot } from '../src/widgets/Gameplay/model/saveGame';
 import { createGame } from '../src/widgets/Gameplay/model/simulation';
+
+it('keeps four players near real time at 165 ms round-trip latency', () => {
+	const seats = SEATS.slice(0, 4);
+	const server = prepareMatch(3, { format: 'freeForAll', seats }, undefined, 7);
+	let now = 0;
+	const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+	const queue: { at: number; deliver: () => void }[] = [];
+	const transmit = (deliver: () => void) => queue.push({ at: now + 82.5, deliver });
+	const receivers: ((message: ServerMessage) => void)[] = [];
+	const players = seats.map((seat) => {
+		const client = new LobbyClient();
+		client.onMessage = (receive) => {
+			receivers.push(receive);
+			return () => {};
+		};
+		client.send = (message) => {
+			transmit(() => {
+				for (const response of coordinate(server, seat, message))
+					transmit(() => {
+						for (const receive of receivers) receive(response);
+					});
+			});
+		};
+		return new OnlineMatch(client, server.config, seat);
+	});
+	try {
+		for (const player of players) player.ready();
+		for (let frame = 1; frame <= 310; frame++) {
+			const end = (frame * 1000) / 60;
+			while (queue.length && queue[0].at <= end) {
+				now = queue[0].at;
+				queue.shift()?.deliver();
+			}
+			now = end;
+			for (const player of players) player.advance(1 / 60);
+		}
+		const ticks = players.map((player) => player.diagnostics().tick);
+		expect(new Set(ticks).size).toBe(1);
+		expect(ticks[0]).toBeGreaterThanOrEqual(295);
+	} finally {
+		clock.mockRestore();
+		for (const player of players) player.dispose();
+	}
+});
 
 it.each<PartyFormat>(['teams', 'freeForAll'])(
 	'spawns one distinct character per local player in %s',

@@ -89,6 +89,35 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
+it('broadcasts four-player progress while batching writes and persisting inputs immediately', async () => {
+	const f = fixture();
+	const seats: Seat[] = ['HOST', 'GUEST', 'PLAYER3', 'PLAYER4'];
+	const match = prepareMatch(1, { format: 'freeForAll', seats });
+	match.owner = 'HOST';
+	const { matchId } = match.config;
+	for (const seat of seats) coordinate(match, seat, { type: 'MATCH_READY', matchId });
+	f.values.set('match', match);
+	f.values.delete('input:000001');
+	const room = f.room();
+	const sockets = [f.host, f.guest, new Socket('PLAYER3'), new Socket('PLAYER4')];
+	const send = (socket: Socket, data: object) =>
+		room.webSocketMessage(socket as unknown as WebSocket, JSON.stringify({ matchId, ...data }));
+	for (let logicalTick = 6; logicalTick <= 60; logicalTick += 6)
+		for (const socket of sockets) await send(socket, { type: 'PROGRESS', logicalTick });
+	expect(f.host.messages).toHaveLength(40);
+	expect(f.host.messages.at(-1)).toMatchObject({ type: 'PROGRESS', minTick: 60 });
+	expect(f.storage.put).toHaveBeenCalledTimes(2);
+	expect(f.storage.setAlarm).not.toHaveBeenCalled();
+	await send(f.host, {
+		type: 'INPUT_PROPOSE',
+		clientSequence: 1,
+		clientTick: 60,
+		turnIndex: 0,
+		change: { moveDirection: 1, commands: [] },
+	});
+	expect(f.values.get('input:000001')).toMatchObject({ serverSequence: 1 });
+	expect(f.values.get('match')).toMatchObject({ ticks: { PLAYER4: 60 } });
+});
 it('actual room responds to PING without writing metadata or history', async () => {
 	const f = fixture();
 	await f.room().webSocketMessage(f.host as unknown as WebSocket, '{"type":"PING","id":4}');
