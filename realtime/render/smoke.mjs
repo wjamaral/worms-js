@@ -53,6 +53,8 @@ try {
 	);
 	let commits = 0,
 		restored = false;
+	const snapshots = new Set();
+	const recovered = new Set();
 	async function until(check, ms = 10000) {
 		const end = Date.now() + ms;
 		while (!check()) {
@@ -75,6 +77,8 @@ try {
 			}
 			if (i === 0 && m.type === 'INPUT_COMMIT') commits++;
 			if (i === 7 && m.type === 'RECOVERY_GO') restored = true;
+			if (m.type === 'RECOVERY_BEGIN' && m.snapshot) snapshots.add(i);
+			if (m.type === 'RECOVERY_GO') recovered.add(i);
 		});
 		if (!i)
 			await client.createRoom(
@@ -96,13 +100,16 @@ try {
 	await until(() => matches.filter((m) => m.started).length === 8);
 	assert.equal(matches[0].simulation.game.worms.length, 16);
 	const start = performance.now();
+	// A divergent browser must be corrected at the next checkpoint.
+	matches[5].simulation.game.worms[0].name = 'different-local-state';
 	let moved = false,
 		stopped = false,
 		offline = false,
 		rejoined = false;
-	while (performance.now() - start < 22000) {
+	while (performance.now() - start < 38000) {
 		for (const [index, match] of matches.entries()) {
 			if (index === 7 && offline && !rejoined) continue;
+			if (index === 6 && matches[0].timeline.tick > 110 && matches[0].timeline.tick < 360) continue;
 			assert.ok(!match.error, match.error);
 			match.advance(1 / 60);
 		}
@@ -123,15 +130,25 @@ try {
 			clients[7].reconnect();
 			rejoined = true;
 		}
-		if (matches.every((m) => m.simulation.game.match.turnIndex >= 1 && m.checkpointStatus === 'OK'))
+		if (
+			matches.every(
+				(m) => !m.status && m.simulation.game.match.turnIndex >= 2 && m.checkpointStatus === 'OK'
+			)
+		)
 			break;
 		await sleep(16);
 	}
 	assert.ok(restored);
 	assert.ok(commits >= 2);
 	assert.ok(
-		matches.every((m) => m.simulation.game.match.turnIndex === 1 && m.checkpointStatus === 'OK')
+		matches.every((m) => m.simulation.game.match.turnIndex === 2 && m.checkpointStatus === 'OK')
 	);
+	for (const index of [5, 6, 7]) {
+		assert.ok(recovered.has(index), `Missing recovery for client ${index}`);
+		assert.ok(snapshots.has(index), `Missing server snapshot for client ${index}`);
+	}
+	assert.equal(matches[5].simulation.game.worms[0].name, matches[0].simulation.game.worms[0].name);
+	// Compare at a common tick after the repaired player catches up.
 	assert.equal(new Set(matches.map((m) => m.checkpointHash)).size, 1);
 	console.log(
 		'8 clients, 16 worms, input, reconnect, turn change and identical checkpoint hashes OK'

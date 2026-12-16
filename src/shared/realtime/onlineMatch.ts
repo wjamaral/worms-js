@@ -21,6 +21,7 @@ import {
 	type Seat,
 	type ServerMessage,
 } from './protocol';
+import { restoreServerState } from './recoverySnapshot';
 import { stateHash } from './stateHash';
 
 export function createOnlineGame(config: OnlineConfig) {
@@ -214,6 +215,10 @@ export class OnlineMatch {
 		if (this.error) return;
 		if (isRecoverableFailure(code)) {
 			if (this.status || this.checkpointStatus === 'ended') return;
+			if (this.config.authoritative && code === 'PEER_TIMEOUT') {
+				this.client.retryConnection();
+				return;
+			}
 			this.status = 'resynchronizing';
 			this.credit = 0;
 			this.client.send({
@@ -285,6 +290,8 @@ export class OnlineMatch {
 			this.started = true;
 			this.waiting = undefined;
 			this.checkpointStatus = m.ended ? 'ended' : 'OK';
+			this.recoveryEvents = [];
+			this.recovery = undefined;
 			this.credit = 0;
 			this.horizon =
 				m.targetTick +
@@ -422,15 +429,25 @@ export class OnlineMatch {
 			return;
 		}
 		try {
-			const result = await replayOnline(
-				this.config,
-				this.recoveryEvents,
-				recovery.targetTick,
-				(p) => {
-					this.recoveryProgress = p;
-				},
-				() => this.disposed || generation !== this.replayGeneration
-			);
+			let result: Awaited<ReturnType<typeof replayOnline>>;
+			if (this.config.authoritative && recovery.snapshot) {
+				const simulation = createOnlineGame(this.config);
+				const timeline = await restoreServerState(simulation, recovery);
+				result = {
+					simulation,
+					timeline,
+					hash: stateHash(simulation.game, simulation.world, timeline.tick),
+				};
+			} else
+				result = await replayOnline(
+					this.config,
+					this.recoveryEvents,
+					recovery.targetTick,
+					(p) => {
+						this.recoveryProgress = p;
+					},
+					() => this.disposed || generation !== this.replayGeneration
+				);
 			if (this.disposed || generation !== this.replayGeneration) return;
 			if (result.timeline.lastSequence !== recovery.serverSequence) throw new Error('BAD_SEQUENCE');
 			this.simulation = result.simulation;
@@ -604,6 +621,14 @@ export class OnlineMatch {
 		if (this.waiting) {
 			this.publishProgress(now);
 			this.credit = 0;
+			return;
+		}
+		if (
+			this.config.authoritative &&
+			!ended &&
+			this.peerTick - this.timeline.tick > ONLINE.maxBehind
+		) {
+			this.fail('SIMULATION_BEHIND');
 			return;
 		}
 		this.credit += Math.max(0, delta) / WORM.fixedStep;

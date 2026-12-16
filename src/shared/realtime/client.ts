@@ -37,15 +37,18 @@ export type LobbyView = {
 };
 export function parseServerMessage(raw: string): ServerMessage | null {
 	const size = new TextEncoder().encode(raw).byteLength;
-	if (size > 24000) return null;
+	if (size > ONLINE.maxRecoveryBytes) return null;
 	try {
 		const message = JSON.parse(raw);
 		if (!message || typeof message !== 'object') return null;
+		const snapshot = message.type === 'RECOVERY_BEGIN' && typeof message.snapshot === 'string';
+		if (!snapshot && size > 24000) return null;
 		if (message.type === 'SIGNAL') {
 			const { from, ...signal } = message;
 			return isSeat(from) && parseSignalMessage(JSON.stringify(signal)) ? message : null;
 		}
 		if (
+			!snapshot &&
 			message.type !== 'RECOVERY_LOG' &&
 			size >
 				(message.type === 'ROOM_STATE' || message.type === 'MATCH_PREPARE'
@@ -80,7 +83,10 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 					validTick(message.serverSequence) &&
 					validTick(message.eventCount) &&
 					message.eventCount <= ONLINE.maxHistoryEvents &&
-					message.eventCount === message.serverSequence &&
+					message.serverSequence <= ONLINE.maxHistoryEvents &&
+					(snapshot
+						? message.eventCount === 0 && message.snapshot.length > 0
+						: message.snapshot === undefined && message.eventCount === message.serverSequence) &&
 					validTick(message.clientSequences?.HOST) &&
 					validTick(message.clientSequences?.GUEST)
 					? message
@@ -441,7 +447,11 @@ export class LobbyClient {
 	connectRoom(credential: RoomCredential) {
 		const url = new URL(`${this.backend()}/rooms/${credential.roomId}/ws`);
 		url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-		const socket = new WebSocket(url, ['worms-lobby-v1', `seat.${credential.token}`]);
+		const protocols = ['worms-lobby-v1', `seat.${credential.token}`];
+		if (this.provider === 'render' && typeof DecompressionStream !== 'undefined')
+			protocols.push('snapshot-v1');
+		const socket = new WebSocket(url, protocols);
+		let lastResponse = performance.now();
 		this.socket = socket;
 		this.emit({ credential, error: undefined });
 		this.connectTimer = setTimeout(() => {
@@ -456,6 +466,7 @@ export class LobbyClient {
 				this.emit({ error: 'INVALID_RESPONSE' });
 				return;
 			}
+			lastResponse = performance.now();
 			if (message.type === 'MATCH_PREPARE') this.emit({ match: message.config });
 			if (message.type === 'SIGNAL') {
 				this.ensurePeer();
@@ -479,6 +490,16 @@ export class LobbyClient {
 				clearTimeout(this.connectTimer);
 				this.emit({ status: 'connected' });
 				const ping = () => {
+					if (this.socket !== socket) return;
+					// A half-open socket can survive a laptop sleep without firing close.
+					if (
+						this.view.match?.authoritative &&
+						!this.terminal &&
+						performance.now() - lastResponse > ONLINE.peerTimeoutMs
+					) {
+						this.retryConnection();
+						return;
+					}
 					this.pingId = (this.pingId + 1) % 1000000;
 					this.pendingPing = {
 						id: this.pingId,
@@ -524,21 +545,25 @@ export class LobbyClient {
 		};
 		socket.onclose = () => {
 			if (this.socket !== socket) return;
+			if (this.view.match && !this.terminal) return this.retryConnection();
 			clearInterval(this.pingTimer);
 			clearTimeout(this.connectTimer);
 			this.pendingPing = undefined;
 			this.resetPeer();
 			this.emit({ status: 'disconnected', ping: undefined });
-			if (this.view.match && !this.terminal) {
-				this.retryDeadline ||= Date.now() + ONLINE.reconnectGraceMs;
-				if (++this.retryAttempts <= ONLINE.maxReconnectAttempts && Date.now() < this.retryDeadline)
-					this.retryTimer = setTimeout(
-						() => this.reconnect(),
-						Math.min(4000, 500 * this.retryAttempts)
-					);
-				else this.emit({ error: 'RECOVERY_FAILED' });
-			} else if (!this.terminal) this.emit({ error: this.view.error ?? 'SERVER_UNAVAILABLE' });
+			if (!this.terminal) this.emit({ error: this.view.error ?? 'SERVER_UNAVAILABLE' });
 		};
+	}
+	retryConnection() {
+		if (!this.view.match || this.terminal || this.retryTimer !== undefined) return;
+		this.disconnect();
+		this.emit({ status: 'disconnected', ping: undefined });
+		this.retryDeadline ||= Date.now() + ONLINE.reconnectGraceMs;
+		if (++this.retryAttempts > ONLINE.maxReconnectAttempts || Date.now() >= this.retryDeadline) {
+			this.emit({ error: 'RECOVERY_FAILED' });
+			return;
+		}
+		this.retryTimer = setTimeout(() => this.reconnect(), Math.min(4000, 500 * this.retryAttempts));
 	}
 	pingPeer() {
 		if (this.socket?.readyState === WebSocket.OPEN)
@@ -558,6 +583,7 @@ export class LobbyClient {
 		clearInterval(this.pingTimer);
 		clearTimeout(this.connectTimer);
 		clearTimeout(this.retryTimer);
+		this.retryTimer = undefined;
 		this.pendingPing = undefined;
 		this.generation++;
 		const socket = this.socket;

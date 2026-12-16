@@ -154,6 +154,7 @@ export const ONLINE = {
 	maxRecoveries: 8,
 	maxMatchTicks: (MATCH_CLOCK_LIMITS.matchMinutes.max + 1) * 60 * 60,
 	maxHistoryEvents: 4096,
+	maxRecoveryBytes: 1024 * 1024,
 	recoveryChunkEvents: 48,
 	replayChunkTicks: 120,
 	pingMs: 2000,
@@ -300,6 +301,7 @@ export type MatchServerMessage =
 			serverSequence: number;
 			clientSequences: SeatNumbers;
 			eventCount: number;
+			snapshot?: string;
 	  }
 	| {
 			type: 'RECOVERY_LOG';

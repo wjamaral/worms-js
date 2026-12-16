@@ -98,6 +98,8 @@ function receive(room, seat, ws, m) {
 		return send(ws, { type: 'ERROR', code: 'SERVER_LIMIT' });
 	const seats = SEATS.filter((s) => clients.has(s));
 	room.game = new Authority(lobby, seats, (s, message) => send(clients.get(s), message));
+	for (const [player, client] of clients)
+		if (client.supportsSnapshot) room.game.snapshotSeats.add(player);
 	lobby.matchStarted = true;
 	lobby.expiresAt = Date.now() + ROOM_LIFETIME_MS;
 	publish(room);
@@ -170,6 +172,11 @@ server.on('upgrade', (req, socket, head) => {
 		const { clients, game } = room;
 		clients.get(seat)?.close(1000);
 		clients.set(seat, ws);
+		ws.supportsSnapshot = protocols.includes('snapshot-v1');
+		if (game) {
+			if (ws.supportsSnapshot) game.snapshotSeats.add(seat);
+			else game.snapshotSeats.delete(seat);
+		}
 		ws.on('error', () => ws.terminate());
 		ws.on('close', () => {
 			if (clients.get(seat) !== ws) return;

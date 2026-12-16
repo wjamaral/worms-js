@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import { InputTimeline } from '../../src/shared/realtime/inputTimeline';
 import { createOnlineGame, ownerOf, stepOnline } from '../../src/shared/realtime/onlineMatch';
 import { ONLINE } from '../../src/shared/realtime/protocol';
@@ -12,6 +13,7 @@ export class Authority {
 	sequences = { HOST: 0, GUEST: 0 };
 	checkpoints = new Map();
 	recovering = new Map();
+	snapshotSeats = new Set();
 	ready = new Set();
 	recoveryId = 0;
 	running = false;
@@ -91,20 +93,38 @@ export class Authority {
 	}
 	// Recovery is private to this connection. Buffer new commands via history
 	// while the client rebuilds its world, then deliver the tail before the clock.
+	snapshot() {
+		const { game, world } = this.sim;
+		const { terrain, ...settings } = world;
+		return JSON.stringify({
+			game: {
+				...game,
+				healthFeedback: [...game.healthFeedback],
+				explosions: { ...game.explosions, deathEmitted: [...game.explosions.deathEmitted] },
+			},
+			world: settings,
+			terrain: gzipSync(terrain.exportCells(), { level: 1 }).toString('base64'),
+			timeline: this.timeline.snapshot(),
+		});
+	}
 	recover(seat) {
 		const id = ++this.recoveryId;
 		const targetTick = this.timeline.tick;
 		const eventCount = this.history.length;
+		const state = this.snapshotSeats.has(seat) ? this.snapshot() : undefined;
+		const snapshot =
+			state && Buffer.byteLength(state) * 2 + 2048 < ONLINE.maxRecoveryBytes ? state : undefined;
 		this.recovering.set(seat, { id, targetTick, eventCount, hash: this.hash(), ended: this.ended });
 		this.emit(seat, {
 			type: 'RECOVERY_BEGIN',
 			recoveryId: id,
 			targetTick,
-			eventCount,
+			eventCount: snapshot ? 0 : eventCount,
+			snapshot,
 			serverSequence: eventCount,
 			clientSequences: this.sequences,
 		});
-		for (let offset = 0; offset < eventCount; offset += ONLINE.recoveryChunkEvents)
+		for (let offset = 0; !snapshot && offset < eventCount; offset += ONLINE.recoveryChunkEvents)
 			this.emit(seat, {
 				type: 'RECOVERY_LOG',
 				recoveryId: id,

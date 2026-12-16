@@ -11,6 +11,24 @@ export class InputTimeline {
 	get queued() {
 		return this.events.length;
 	}
+	snapshot() {
+		return { move: this.move, aim: this.aim, events: this.events };
+	}
+	static restore(tick: number, sequence: number, data: ReturnType<InputTimeline['snapshot']>) {
+		const timeline = new InputTimeline();
+		if (
+			![data.move, data.aim].every((n) => n === -1 || n === 0 || n === 1) ||
+			!Array.isArray(data.events) ||
+			data.events.length > sequence
+		)
+			throw new Error('INVALID_TIMELINE');
+		timeline.tick = tick;
+		timeline.move = data.move;
+		timeline.aim = data.aim;
+		timeline.lastSequence = sequence - data.events.length;
+		for (const event of data.events) timeline.enqueue(event);
+		return timeline;
+	}
 	enqueue(event: InputCommit) {
 		if (event.serverSequence <= this.lastSequence) return;
 		if (

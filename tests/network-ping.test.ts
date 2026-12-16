@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { prepareMatch } from '../realtime/src/match';
 import { LobbyClient, parseServerMessage } from '../src/shared/realtime/client';
 import { ONLINE } from '../src/shared/realtime/protocol';
 import { onlineStatusCopy } from '../src/shared/ui/OnlineStatus';
@@ -52,6 +53,41 @@ it('measures matching RTT, smooths it, ignores unmatched pong and stops ping on 
 	const count = ws.send.mock.calls.length;
 	vi.advanceTimersByTime(ONLINE.pingMs * 3);
 	expect(ws.send).toHaveBeenCalledTimes(count);
+});
+it('replaces a silent Render connection once and ignores a late close from the previous socket', () => {
+	vi.useFakeTimers();
+	const connections: Socket[] = [];
+	class Socket {
+		static OPEN = 1;
+		readyState = 1;
+		send = vi.fn();
+		close = vi.fn();
+		onmessage?: (event: { data: string }) => void;
+		onclose?: () => void;
+		constructor() {
+			connections.push(this);
+		}
+	}
+	vi.stubGlobal('WebSocket', Socket);
+	const client = new LobbyClient();
+	client.connectRoom({ roomId: 'A7F2KD', seat: 'HOST', token: 'token' });
+	const first = connections[0];
+	first.onmessage?.({ data: JSON.stringify({ type: 'CONNECTED', seat: 'HOST' }) });
+	first.onmessage?.({
+		data: JSON.stringify({
+			type: 'MATCH_PREPARE',
+			config: { ...prepareMatch(2).config, authoritative: true },
+		}),
+	});
+	vi.advanceTimersByTime(ONLINE.peerTimeoutMs + ONLINE.pingMs);
+	expect(first.close).toHaveBeenCalledTimes(1);
+	expect(connections).toHaveLength(2);
+	first.onclose?.();
+	connections[1].onmessage?.({ data: JSON.stringify({ type: 'CONNECTED', seat: 'HOST' }) });
+	vi.advanceTimersByTime(2000);
+	expect(client.snapshot.status).toBe('connected');
+	expect(connections).toHaveLength(2);
+	client.disconnect();
 });
 it('validates bounded recovery messages and translates internal failures into player copy', () => {
 	const matchId = '00000000-0000-4000-8000-000000000000';
