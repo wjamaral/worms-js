@@ -1,4 +1,5 @@
 import type { CircleContact, TerrainModel } from '../../Terrain/model/terrain';
+import { WORM } from './config';
 import type { WormSurface } from './support';
 import type { Worm } from './worm';
 
@@ -25,6 +26,19 @@ export function wormSurface(terrain: TerrainModel, worm: Worm, worms: readonly W
 	}
 	const surface: WormSurface = {
 		bottom: terrain.bottom,
+		hasOpposingSupport(x, y, radius) {
+			// Probe across the solver's skin so a vertical wall also counts as a contact.
+			const reach = radius + 3 * WORM.skin;
+			const body = collideWorms(x, y, reach);
+			if (!body || body.normalY < 0) return false;
+			const ground = terrain.collideCircle(x, y, reach);
+			return Boolean(
+				ground &&
+					ground.normalY >= 0 &&
+					ground.normalX * body.normalX < 0 &&
+					ground.normalY + body.normalY > 0.05
+			);
+		},
 		isSolid(x, y) {
 			return (
 				terrain.isSolid(x, y) ||

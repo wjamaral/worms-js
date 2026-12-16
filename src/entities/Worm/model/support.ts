@@ -1,7 +1,9 @@
 import type { TerrainModel } from '../../Terrain/model/terrain';
 import { WORM } from './config';
 
-export type WormSurface = Pick<TerrainModel, 'bottom' | 'isSolid' | 'collideCircle'>;
+export type WormSurface = Pick<TerrainModel, 'bottom' | 'isSolid' | 'collideCircle'> & {
+	hasOpposingSupport?: (x: number, y: number, radius: number) => boolean;
+};
 
 /** Local downward ray through the live mask, never the original height curve. */
 function floorBelow(terrain: WormSurface, x: number, top: number, depth: number) {
@@ -15,6 +17,7 @@ function floorBelow(terrain: WormSurface, x: number, top: number, depth: number)
 
 export function supportAt(terrain: WormSurface, x: number, y: number, radius: number) {
 	const contact = terrain.collideCircle(x, y - WORM.supportProbe, radius);
+	if (contact && terrain.hasOpposingSupport?.(x, y, radius)) return { slope: 0, contact };
 	if (!contact || contact.normalY <= 0.05) return null;
 	const footprint = radius * 0.4;
 	const contactX = x - contact.normalX * radius;

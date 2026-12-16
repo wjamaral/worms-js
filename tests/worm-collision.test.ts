@@ -148,3 +148,22 @@ test('bot movement prediction observes other worms without mutating them', () =>
 	assert.ok(predicted.worm.position.y > other.position.y + 12);
 	assert.deepEqual([walker, other], before);
 });
+
+test('a worm wedged between a wall and another worm lands and can jump out', () => {
+	const { world, game, walker } = flatMatch();
+	const cells = new Uint8Array(world.width * world.height);
+	for (let row = 0; row < world.height / 2 + 40; row++) {
+		const width = row < world.height / 2 ? world.width : -19 - world.terrain.left;
+		cells.fill(1, row * world.width, row * world.width + width);
+	}
+	world.terrain.restoreCells(cells);
+	walker.position = { x: -11, y: 42 };
+	walker.grounded = false;
+	for (let frame = 0; frame < 120; frame++)
+		stepWorm(walker, world, NO_INPUT, WORM.fixedStep, frame / 60, game.worms);
+	assert.equal(walker.grounded, true, JSON.stringify(walker.position));
+	assert.equal(walker.sliding, false);
+	assert.ok(walker.position.y > WORM.radius + 5);
+	stepWorm(walker, world, { ...NO_INPUT, highJumpPressed: true }, WORM.fixedStep, 2, game.worms);
+	assert.ok(walker.velocity.y > 0);
+});
