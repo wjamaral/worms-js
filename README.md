@@ -11,6 +11,11 @@ Original project from https://github.com/Ragna13377/worms-js
 
 ## Release notes
 
+### v0.6.1
+
+- Render rooms now restore the current game and terrain after a disconnect or a long pause in a background tab.
+- The game detects silent connections and retries automatically. Other players can keep playing during recovery.
+
 ### v0.6.0
 
 - New online rooms use Render Free by default. Choose Cloudflare from the same screen when creating a room.
