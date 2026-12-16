@@ -11,6 +11,12 @@ Original project from https://github.com/Ragna13377/worms-js
 
 ## Release notes
 
+### v0.6.0
+
+- New online rooms use Render Free by default. Choose Cloudflare from the same screen when creating a room.
+- Invites automatically connect everyone to the chosen server. Older invites still use Cloudflare.
+- On Render, the match continues while a disconnected player reconnects and catches up.
+
 ### v0.5.0
 
 - Choose one to four worms per player in local and online Free-for-all matches.
