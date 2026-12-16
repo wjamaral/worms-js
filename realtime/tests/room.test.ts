@@ -104,7 +104,7 @@ it('broadcasts four-player progress while batching writes and persisting inputs 
 		room.webSocketMessage(socket as unknown as WebSocket, JSON.stringify({ matchId, ...data }));
 	for (let logicalTick = 6; logicalTick <= 60; logicalTick += 6)
 		for (const socket of sockets) await send(socket, { type: 'PROGRESS', logicalTick });
-	expect(f.host.messages).toHaveLength(40);
+	expect(f.host.messages).toHaveLength(10);
 	expect(f.host.messages.at(-1)).toMatchObject({ type: 'PROGRESS', minTick: 60 });
 	expect(f.storage.put).toHaveBeenCalledTimes(2);
 	expect(f.storage.setAlarm).not.toHaveBeenCalled();

@@ -18,9 +18,14 @@ import { createMatchWorld } from '../src/widgets/Gameplay/model/matchWorld';
 import { createSnapshot, restoreSnapshot } from '../src/widgets/Gameplay/model/saveGame';
 import { createGame } from '../src/widgets/Gameplay/model/simulation';
 
-it('keeps four players near real time at 165 ms round-trip latency', () => {
-	const seats = SEATS.slice(0, 4);
-	const server = prepareMatch(3, { format: 'freeForAll', seats }, undefined, 7);
+it.each([4, 8])('keeps %i players near real time at 165 ms round-trip latency', (count) => {
+	const seats = SEATS.slice(0, count);
+	const server = prepareMatch(
+		3,
+		{ format: 'freeForAll', seats },
+		{ matchSeconds: 60, turnSeconds: 10 },
+		7
+	);
 	let now = 0;
 	const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
 	const queue: { at: number; deliver: () => void }[] = [];
@@ -44,18 +49,28 @@ it('keeps four players near real time at 165 ms round-trip latency', () => {
 	});
 	try {
 		for (const player of players) player.ready();
-		for (let frame = 1; frame <= 310; frame++) {
+		for (let frame = 1; frame <= (count === 8 ? 1000 : 310); frame++) {
 			const end = (frame * 1000) / 60;
 			while (queue.length && queue[0].at <= end) {
 				now = queue[0].at;
 				queue.shift()?.deliver();
 			}
 			now = end;
-			for (const player of players) player.advance(1 / 60);
+			for (const [index, player] of players.entries()) {
+				if (index === 7 && frame > 240 && frame <= 360) continue;
+				if (count === 8 && index === 0 && (frame === 260 || frame === 280))
+					player.propose({ moveDirection: frame === 260 ? 1 : 0, commands: [] });
+				player.advance(1 / 60);
+			}
+			if (count === 8 && frame === 360) {
+				expect(players[0].diagnostics().tick).toBeGreaterThan(330);
+				expect(server.history).toHaveLength(2);
+			}
 		}
 		const ticks = players.map((player) => player.diagnostics().tick);
 		expect(new Set(ticks).size).toBe(1);
-		expect(ticks[0]).toBeGreaterThanOrEqual(295);
+		expect(ticks[0]).toBeGreaterThanOrEqual(count === 8 ? 940 : 295);
+		if (count === 8) expect(server.owner).toBe('GUEST');
 	} finally {
 		clock.mockRestore();
 		for (const player of players) player.dispose();

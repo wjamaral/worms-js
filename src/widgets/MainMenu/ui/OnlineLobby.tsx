@@ -56,8 +56,12 @@ export function OnlineLobby({
 	const capacity = view.room?.party ? SEATS.length : 2;
 	useEffect(() => {
 		if (credential)
-			window.history.replaceState(null, '', inviteUrl(window.location.href, credential.roomId));
-	}, [credential]);
+			window.history.replaceState(
+				null,
+				'',
+				inviteUrl(window.location.href, credential.roomId, client.provider)
+			);
+	}, [credential, client.provider]);
 	const peerConnected =
 		credential?.seat === 'HOST' ? view.room?.guestConnected : view.room?.hostConnected;
 	const status =
@@ -139,7 +143,11 @@ export function OnlineLobby({
 			<div className={styles.inviteArea}>
 				{(!credential || credential.seat === 'HOST') && (
 					<CopyInviteButton
-						invite={credential ? inviteUrl(window.location.href, credential.roomId) : undefined}
+						invite={
+							credential
+								? inviteUrl(window.location.href, credential.roomId, client.provider)
+								: undefined
+						}
 					/>
 				)}
 				<p className={styles.inviteHint}>

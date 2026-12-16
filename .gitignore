@@ -58,3 +58,4 @@ certificates
 /.playwright-cli/
 AGENTS.md
 CLAUDE.md
+/realtime/dist/

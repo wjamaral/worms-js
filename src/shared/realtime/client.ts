@@ -115,6 +115,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 			case 'MATCH_PREPARE': {
 				const c = message.config;
 				return c &&
+					(c.authoritative === undefined || typeof c.authoritative === 'boolean') &&
 					typeof c.matchId === 'string' &&
 					/^[a-f0-9-]{36}$/.test(c.matchId) &&
 					Number.isInteger(c.seed) &&
@@ -224,14 +225,24 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 		return null;
 	}
 }
-export function inviteUrl(currentUrl: string, roomId: string) {
+export type LobbyProvider = 'cloudflare' | 'render';
+export const renderUrl =
+	process.env.NEXT_PUBLIC_RENDER_URL?.replace(/\/$/, '') ||
+	(process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:10000' : '');
+export function inviteUrl(
+	currentUrl: string,
+	roomId: string,
+	provider: LobbyProvider = 'cloudflare'
+) {
 	const url = new URL(currentUrl);
 	url.search = '';
 	url.hash = '';
 	url.searchParams.set('room', roomId);
+	if (provider === 'render') url.searchParams.set('server', 'render');
 	return url.toString();
 }
 export class LobbyClient {
+	provider: LobbyProvider = renderUrl === 'same-origin' ? 'render' : 'cloudflare';
 	peer?: PeerTransport;
 	private peerListeners = new Set<(message: PeerMessage) => void>();
 	onPeerMessage(listener: (message: PeerMessage) => void) {
@@ -241,6 +252,7 @@ export class LobbyClient {
 		};
 	}
 	private ensurePeer() {
+		if (this.provider === 'render') return;
 		const seat = this.view.credential?.seat;
 		if (
 			this.peer ||
@@ -329,6 +341,10 @@ export class LobbyClient {
 		for (const listener of this.listeners) listener(this.view);
 	}
 	private backend() {
+		if (this.provider === 'render') {
+			if (!renderUrl) throw new Error('SERVER_UNAVAILABLE');
+			return renderUrl === 'same-origin' ? window.location.origin : renderUrl;
+		}
 		const configured = process.env.NEXT_PUBLIC_REALTIME_URL;
 		if (configured) return configured.replace(/\/$/, '');
 		if (['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname))
@@ -351,7 +367,7 @@ export class LobbyClient {
 	private async reserve(path: string): Promise<RoomCredential> {
 		const response = await fetch(`${this.backend()}${path}`, {
 			method: 'POST',
-			signal: AbortSignal.timeout(ONLINE.connectTimeoutMs),
+			signal: AbortSignal.timeout(this.provider === 'render' ? 90000 : ONLINE.connectTimeoutMs),
 		});
 		if (response.status === 429) throw new Error('SERVER_LIMIT');
 		if (response.status >= 500) throw new Error('SERVER_UNAVAILABLE');

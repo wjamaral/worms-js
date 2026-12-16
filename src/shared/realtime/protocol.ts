@@ -209,6 +209,7 @@ export function onlineWorldWidth(roster: number, party?: PartyRoster) {
 }
 
 export type OnlineConfig = {
+	authoritative?: boolean;
 	classicNames?: [string, string];
 	clock?: MatchClock;
 	party?: PartyRoster;

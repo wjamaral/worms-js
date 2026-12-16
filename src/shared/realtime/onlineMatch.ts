@@ -52,7 +52,7 @@ function assignedSeat(simulation: ReturnType<typeof createOnlineGame>) {
 	const match = simulation.game.match;
 	return simulation.party?.seats[turnPlayerIndex(match)];
 }
-function ownerOf(simulation: ReturnType<typeof createOnlineGame>): Seat | null {
+export function ownerOf(simulation: ReturnType<typeof createOnlineGame>): Seat | null {
 	const { game } = simulation;
 	if (
 		!canControlWorm(game) &&
@@ -151,7 +151,8 @@ export class OnlineMatch {
 		recovering = false
 	) {
 		this.mirror = new CommitMirror(config.matchId);
-		if (config.party) this.horizon = ONLINE.partyLead;
+		if (config.authoritative) this.horizon = 0;
+		else if (config.party) this.horizon = ONLINE.partyLead;
 		if (recovering) {
 			this.status = 'restoringMatch';
 			this.readySent = true;
@@ -285,7 +286,9 @@ export class OnlineMatch {
 			this.waiting = undefined;
 			this.checkpointStatus = m.ended ? 'ended' : 'OK';
 			this.credit = 0;
-			this.horizon = m.targetTick + (this.config.party ? ONLINE.partyLead : ONLINE.maxLead);
+			this.horizon =
+				m.targetTick +
+				(this.config.authoritative ? 0 : this.config.party ? ONLINE.partyLead : ONLINE.maxLead);
 			this.peerTick = m.targetTick;
 			this.lastProgress = -Infinity;
 			this.lastPeerAt = performance.now();
@@ -319,7 +322,7 @@ export class OnlineMatch {
 			// The ordered socket delivers commits before progress can unlock their tick.
 			this.horizon =
 				(m.minTick ?? Math.min(m.hostTick, m.guestTick)) +
-				(this.config.party ? ONLINE.partyLead : ONLINE.maxLead);
+				(this.config.authoritative ? 0 : this.config.party ? ONLINE.partyLead : ONLINE.maxLead);
 			const tick = m.minTick ?? (this.seat === 'HOST' ? m.guestTick : m.hostTick);
 			if (tick !== this.peerTick) {
 				this.peerTick = tick;
@@ -587,6 +590,7 @@ export class OnlineMatch {
 		}
 		if (
 			!ended &&
+			!this.config.authoritative &&
 			(!this.authorSequencing || this.direct) &&
 			now - this.lastServerProgress >= (this.direct ? 1000 : ONLINE.progressMs)
 		) {
@@ -603,6 +607,16 @@ export class OnlineMatch {
 			return;
 		}
 		this.credit += Math.max(0, delta) / WORM.fixedStep;
+		// A backgrounded spectator may miss frames. Replay ordered inputs in bounded batches.
+		if (!ended && (this.config.authoritative || (this.config.party && this.owner !== this.seat))) {
+			this.credit = Math.min(
+				ONLINE.maxCatchUp,
+				Math.max(
+					this.credit,
+					this.peerTick - this.timeline.tick - (this.config.authoritative ? 3 : 0)
+				)
+			);
+		}
 		if (this.credit > ONLINE.maxBehind && this.checkpointStatus !== 'ended') {
 			this.fail('SIMULATION_BEHIND');
 			return;

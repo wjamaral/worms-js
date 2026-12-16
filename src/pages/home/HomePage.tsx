@@ -51,6 +51,7 @@ export const HomePage = () => {
 		setExited(true);
 		const url = new URL(window.location.href);
 		url.searchParams.delete('room');
+		url.searchParams.delete('server');
 		window.history.replaceState(null, '', url);
 	}, [onlineClient]);
 	useEffect(() => {

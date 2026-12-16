@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: worms-js-multiplayer
+    runtime: node
+    plan: free
+    region: virginia
+    branch: codex/render-multiplayer
+    autoDeployTrigger: "off"
+    buildCommand: bash realtime/render/build.sh
+    startCommand: node realtime/dist/server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: PLAY_ORIGIN
+        value: https://wjamaral.github.io

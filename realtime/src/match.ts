@@ -298,15 +298,16 @@ export function coordinate(match: Coordinator, seat: Seat, m: ClientMessage): Se
 		)
 			throw new Error('INVALID_PROGRESS');
 		match.ticks[seat] = m.logicalTick;
+		// Only the turn owner advances the shared clock. Keep other ticks for recovery.
+		if (match.config.party && seat !== match.owner) return [];
 		return [
 			{
 				type: 'PROGRESS',
 				matchId: m.matchId,
 				hostTick: match.ticks.HOST,
 				guestTick: match.ticks.GUEST,
-				...(match.config.party
-					? { minTick: Math.min(...matchSeats(match).map((player) => match.ticks[player] ?? 0)) }
-					: {}),
+				// Retain the existing wire field so older clients can follow the clock.
+				...(match.config.party ? { minTick: m.logicalTick } : {}),
 			},
 		];
 	}
