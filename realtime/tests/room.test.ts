@@ -10,9 +10,19 @@ vi.mock('cloudflare:workers', () => ({
 	},
 }));
 
-import { GameRoom } from '../src/index';
+import worker, { GameRoom } from '../src/index';
 import { beginRecovery, coordinate, prepareMatch } from '../src/match';
 
+it('allows the Render game origin without trusting other Render sites', async () => {
+	const origin = 'https://worms-js-multiplayer.onrender.com';
+	const check = (value: string) =>
+		worker.fetch(
+			new Request('https://worker/health', { headers: { Origin: value } }),
+			{} as Parameters<typeof worker.fetch>[1]
+		);
+	expect((await check(origin)).headers.get('Access-Control-Allow-Origin')).toBe(origin);
+	expect((await check('https://other.onrender.com')).status).toBe(403);
+});
 class Socket {
 	static OPEN = 1;
 	readyState = 1;

@@ -226,23 +226,25 @@ export function parseServerMessage(raw: string): ServerMessage | null {
 	}
 }
 export type LobbyProvider = 'cloudflare' | 'render';
-export const renderUrl =
+const renderUrl =
 	process.env.NEXT_PUBLIC_RENDER_URL?.replace(/\/$/, '') ||
-	(process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:10000' : '');
-export function inviteUrl(
-	currentUrl: string,
-	roomId: string,
-	provider: LobbyProvider = 'cloudflare'
-) {
+	(process.env.NODE_ENV === 'development'
+		? 'http://127.0.0.1:10000'
+		: 'https://worms-js-multiplayer.onrender.com');
+export function inviteProvider(params: URLSearchParams): LobbyProvider {
+	// Invitations from the original Cloudflare lobby only included the room ID.
+	return params.get('server') === 'render' ? 'render' : 'cloudflare';
+}
+export function inviteUrl(currentUrl: string, roomId: string, provider: LobbyProvider = 'render') {
 	const url = new URL(currentUrl);
 	url.search = '';
 	url.hash = '';
 	url.searchParams.set('room', roomId);
-	if (provider === 'render') url.searchParams.set('server', 'render');
+	url.searchParams.set('server', provider);
 	return url.toString();
 }
 export class LobbyClient {
-	provider: LobbyProvider = renderUrl === 'same-origin' ? 'render' : 'cloudflare';
+	provider: LobbyProvider = 'render';
 	peer?: PeerTransport;
 	private peerListeners = new Set<(message: PeerMessage) => void>();
 	onPeerMessage(listener: (message: PeerMessage) => void) {
@@ -342,7 +344,6 @@ export class LobbyClient {
 	}
 	private backend() {
 		if (this.provider === 'render') {
-			if (!renderUrl) throw new Error('SERVER_UNAVAILABLE');
 			return renderUrl === 'same-origin' ? window.location.origin : renderUrl;
 		}
 		const configured = process.env.NEXT_PUBLIC_REALTIME_URL;

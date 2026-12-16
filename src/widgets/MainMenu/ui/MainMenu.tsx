@@ -21,7 +21,11 @@ import {
 import { PLAYER_NAME_LIMIT } from '../../../entities/Worm/model/names';
 import { useI18n } from '../../../shared/i18n';
 import type { TranslationKey } from '../../../shared/i18n/translations';
-import { type LobbyClient, type LobbyProvider, renderUrl } from '../../../shared/realtime/client';
+import {
+	inviteProvider,
+	type LobbyClient,
+	type LobbyProvider,
+} from '../../../shared/realtime/client';
 import { hasSavedGame, loadGame, type SavedGame } from '../../Gameplay/model/saveGame';
 import aboutArt from '../assets/main-screen/about.webp';
 import controlsArt from '../assets/main-screen/controls.webp';
@@ -77,7 +81,7 @@ export function MainMenu({
 	const [party, setParty] = useState<PartyFormat>();
 	const [players, setPlayers] = useState(4);
 	const [playerNames, setPlayerNames] = useState<Record<number, string>>({});
-	const [provider, setProvider] = useState<LobbyProvider>(onlineClient.provider);
+	const [provider, setProvider] = useState<LobbyProvider>('render');
 	const [lobbyRoster, setLobbyRoster] = useState<number>();
 	const [selectedMode, setSelectedMode] = useState<'pvp' | 'bot' | 'lobby'>('pvp');
 	const validClock = isMatchClock(clock);
@@ -104,14 +108,10 @@ export function MainMenu({
 		[onlineClient]
 	);
 	useEffect(() => {
-		const room = new URL(window.location.href).searchParams.get('room');
+		const params = new URL(window.location.href).searchParams;
+		const room = params.get('room');
 		if (room) {
-			onlineClient.provider =
-				renderUrl === 'same-origin' ||
-				new URL(window.location.href).searchParams.get('server') === 'render'
-					? 'render'
-					: 'cloudflare';
-			setProvider(onlineClient.provider);
+			onlineClient.provider = inviteProvider(params);
 			setInviteRoom(room.toUpperCase());
 			setScreen('lobby');
 		}
@@ -366,19 +366,7 @@ export function MainMenu({
 									</fieldset>
 									<fieldset className={styles.fieldset}>
 										<legend>{t('roster')}</legend>
-										{selectedMode === 'lobby' && renderUrl === 'same-origin' && (
-											<div className={styles.setupSelect}>
-												{t('roomServer')} · Render Free{' '}
-												<a
-													href='https://wjamaral.github.io/worms-js/'
-													target='_blank'
-													rel='noreferrer'
-												>
-													Cloudflare ↗
-												</a>
-											</div>
-										)}
-										{selectedMode === 'lobby' && renderUrl !== 'same-origin' && (
+										{selectedMode === 'lobby' && (
 											<label className={styles.setupSelect}>
 												{t('roomServer')}
 												<select
@@ -387,10 +375,8 @@ export function MainMenu({
 														setProvider(event.target.value === 'render' ? 'render' : 'cloudflare')
 													}
 												>
+													<option value='render'>Render Free</option>
 													<option value='cloudflare'>Cloudflare</option>
-													<option value='render' disabled={!renderUrl}>
-														Render Free
-													</option>
 												</select>
 											</label>
 										)}

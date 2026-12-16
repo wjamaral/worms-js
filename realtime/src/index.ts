@@ -53,6 +53,7 @@ function randomRoomId() {
 }
 function allowedOrigin(origin: string | null, playOrigin?: string) {
 	if (!origin) return true; // CLI clients still require a seat credential.
+	if (origin === 'https://worms-js-multiplayer.onrender.com') return true;
 	if (origin === playOrigin || origin === 'https://ragna13377.github.io') return true;
 	try {
 		const url = new URL(origin);
