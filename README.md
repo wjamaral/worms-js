@@ -11,6 +11,10 @@ Original project from https://github.com/Ragna13377/worms-js
 
 ## Release notes
 
+### v0.6.2
+
+- Fixed a bug that left worms unable to jump, select a weapon or fire after landing between terrain and another worm.
+
 ### v0.6.1
 
 - Render rooms now restore the current game and terrain after a disconnect or a long pause in a background tab.
